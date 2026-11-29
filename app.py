@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-11-29.3"
+APP_VERSION = "2026-11-29.4"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -49,7 +49,7 @@ def _start_warmer():
     _th.Thread(target=_warmer, daemon=True).start()
 
 
-@app.get("/healthz")
+@app.api_route("/healthz", methods=["GET", "HEAD"])
 def healthz():
     """Для пинга (UptimeRobot), чтобы Render не усыплял сайт."""
     return {"ok": True}
