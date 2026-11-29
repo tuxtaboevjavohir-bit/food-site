@@ -316,7 +316,7 @@
         <b data-i18n="sp_h">➗ Разделить сумму по точкам:</b>
         <select id="spSup"></select>
         <input type="text" inputmode="decimal" id="spAmt" autocomplete="off" data-i18n-ph="sp_amt" placeholder="Общая сумма, ₸">
-        <select id="spBase"><option value="1" data-i18n="sp_b1">по вчерашней выручке</option><option value="7" data-i18n="sp_b7">по выручке за 7 дней</option><option value="30" data-i18n="sp_b30">по выручке за 30 дней</option></select>
+        
         <button class="main" id="spGo" style="padding:8px 14px" data-i18n="sp_go">Разделить</button>
       </div>
       <div id="spInfo"></div>
@@ -1145,7 +1145,7 @@ $("#spGo").onclick = async () => {
   const info = $("#spInfo"), sid = $("#spSup").value, amt = Math.round(dNum($("#spAmt").value));
   if (!sid || !(amt > 0)) { info.innerHTML = `<span class="err">${t("sp_choose")}</span>`; return; }
   info.innerHTML = `<small>${t("loading")}</small>`;
-  let r; try { r = await bApi(`/api/purchases/shares?day=${spYesterday()}&days=${$("#spBase").value}`); } catch (e) { info.innerHTML = `<span class="err">${esc(e.message)}</span>`; return; }
+  let r; try { r = await bApi(`/api/purchases/shares?day=${$("#dDay").value || todayISO()}&days=1`); } catch (e) { info.innerHTML = `<span class="err">${esc(e.message)}</span>`; return; }
   if (!r.connected) { info.innerHTML = `<span class="err">${t("sp_off")}</span>`; return; }
   if (!r.total) { info.innerHTML = `<span class="err">${t("sp_norev")}</span>`; return; }
   // округляем до тенге, остаток — точке с наибольшей долей, чтобы сумма сошлась ровно
