@@ -169,7 +169,9 @@
   .dgrid td.pct,.dgrid td.left{text-align:right}
   .split{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px;border:1px dashed #22d3ee55;border-radius:10px;background:#03060d55}
   .split select,.split input{background:#03060d;border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:8px;font:inherit;min-width:0}
-  .split input{width:150px;text-align:right}
+  .split input{width:150px;text-align:right;flex-shrink:0}
+  .split #spAmt{min-width:150px}
+  .split select{flex-shrink:1}
   #spInfo{font-size:13px;color:var(--mute);margin-top:6px}#spInfo b{color:var(--txt)}
   .dgrid input.flash{border-color:#a855f7;box-shadow:0 0 10px #a855f788}
   .dinp{background:#03060d;border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:8px;font:inherit}
@@ -307,13 +309,14 @@
     <div class="card" id="dayCard">
       <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
         <h3 style="margin:0" data-i18n="d_h">🗓 Закуп за день</h3>
-        <div class="row" style="gap:8px;flex-wrap:wrap"><span id="dSaved" style="font-size:12px;color:#34d399"></span><input type="date" id="dDay" class="dinp"></div>
+        <span id="dSaved" style="font-size:12px;color:#34d399"></span>
       </div>
       <div class="split">
+        <b data-i18n="sp_date">📅 Дата:</b><input type="date" id="dDay" class="dinp" style="width:auto">
         <b data-i18n="sp_h">➗ Разделить сумму по точкам:</b>
         <select id="spSup"></select>
         <input type="text" inputmode="decimal" id="spAmt" autocomplete="off" data-i18n-ph="sp_amt" placeholder="Общая сумма, ₸">
-        <span data-i18n="sp_by">по выручке:</span><select id="spBase"><option value="1" data-i18n="sp_b1">за день</option><option value="7" data-i18n="sp_b7">за 7 дней по</option><option value="30" data-i18n="sp_b30">за 30 дней по</option></select><input type="date" id="spDate" class="dinp" style="width:auto">
+        <select id="spBase"><option value="1" data-i18n="sp_b1">по вчерашней выручке</option><option value="7" data-i18n="sp_b7">по выручке за 7 дней</option><option value="30" data-i18n="sp_b30">по выручке за 30 дней</option></select>
         <button class="main" id="spGo" style="padding:8px 14px" data-i18n="sp_go">Разделить</button>
       </div>
       <div id="spInfo"></div>
@@ -456,7 +459,7 @@ const I18N = {
     i_total:"Всего товаров", i_sold:"продавались за период", i_sold_sum:"Продано на",
     t_shifts:"По сменам", shifts_n:"смен", k_avg_shift:"в среднем за смену", date:"Дата", shift:"Смена", now:"сейчас", no_data:"Нет данных за период.",
     err_server:"Ошибка сервера", miss_h:"На GitHub загружены не все новые файлы:", miss_t:"Загрузите их (Add file → Upload files), иначе часть функций не работает.",
-    sp_h:"➗ Разделить сумму по точкам:", sp_amt:"Общая сумма, ₸", sp_by:"по выручке:", sp_b1:"за день", sp_b7:"за 7 дней по", sp_b30:"за 30 дней по", sp_go:"Разделить",
+    sp_h:"➗ Разделить сумму по точкам:", sp_amt:"Общая сумма, ₸", sp_date:"📅 Дата:", sp_by:"по выручке:", sp_b1:"по вчерашней выручке", sp_b7:"по выручке за 7 дней", sp_b30:"по выручке за 30 дней", sp_go:"Разделить",
     sp_norev:"Нет выручки за этот период — делить не по чему. Выберите 7 или 30 дней.", sp_off:"Paloma не подключена — делить по выручке нельзя.", sp_done:"Разделено", sp_check:"Проверьте и нажмите «Сохранить день».",
     sp_choose:"Выберите поставщика и введите сумму",
     h_days:"📅 Сохранённые дни", h_click:"нажмите на дату — откроется отчёт дня", h_open:"Открыть", h_empty:"Пока нет сохранённых дней.", h_sups_hint:"добавить, переименовать",
@@ -540,7 +543,7 @@ const I18N = {
     i_total:"Барлық тауар", i_sold:"кезеңде сатылғаны", i_sold_sum:"Сатылды",
     t_shifts:"Ауысымдар бойынша", shifts_n:"ауысым", k_avg_shift:"бір ауысымға орташа", date:"Күні", shift:"Ауысым", now:"қазір", no_data:"Кезең бойынша дерек жоқ.",
     err_server:"Сервер қатесі", miss_h:"GitHub-қа барлық жаңа файлдар жүктелмеген:", miss_t:"Оларды жүктеңіз (Add file → Upload files), әйтпесе кейбір функциялар жұмыс істемейді.",
-    sp_h:"➗ Соманы нүктелерге бөлу:", sp_amt:"Жалпы сома, ₸", sp_by:"түсім бойынша:", sp_b1:"бір күн", sp_b7:"7 күн, соңғысы", sp_b30:"30 күн, соңғысы", sp_go:"Бөлу",
+    sp_h:"➗ Соманы нүктелерге бөлу:", sp_amt:"Жалпы сома, ₸", sp_date:"📅 Күні:", sp_by:"түсім бойынша:", sp_b1:"кешегі түсім бойынша", sp_b7:"7 күннің түсімі бойынша", sp_b30:"30 күннің түсімі бойынша", sp_go:"Бөлу",
     sp_norev:"Бұл кезеңде түсім жоқ. 7 немесе 30 күнді таңдаңыз.", sp_off:"Paloma қосылмаған — түсім бойынша бөлу мүмкін емес.", sp_done:"Бөлінді", sp_check:"Тексеріп, «Күнді сақтау» басыңыз.",
     sp_choose:"Жеткізушіні таңдап, соманы енгізіңіз",
     h_days:"📅 Сақталған күндер", h_click:"күнді басыңыз — сол күннің есебі ашылады", h_open:"Ашу", h_empty:"Әзірге сақталған күн жоқ.", h_sups_hint:"қосу, атын өзгерту",
@@ -1075,7 +1078,7 @@ function renderDay(){
 }
 function dEditBar(){
   const has = DAY && DAY.saved && Object.values(DAY.cells || {}).some(c => Object.keys(c).length), bar = $("#dEditBar");
-  if (!has) { bar.style.display = "none"; return; }
+  bar.style.display = "none"; return;
   bar.style.display = ""; bar.innerHTML = `✏️ ${t("d_editing").replace("{d}", dmy(DAY.day))} <button class="copy" style="float:none" id="dDelDay">🗑 ${t("d_del")}</button>`;
   $("#dDelDay").onclick = () => delDay(DAY.day);
 }
@@ -1115,7 +1118,7 @@ $("#dDay").onchange = async () => {
   }
   await loadDay(); dSaveLabel();
 };
-function dSaveLabel(){ const d = $("#dDay").value; $("#dSave").textContent = `💾 ${t("d_save_on")} ${d ? dmy(d) : ""}`; }
+function dSaveLabel(){ $("#dSave").textContent = t("d_save"); }
 $("#dSave").onclick = async () => {
   const day = $("#dDay").value, cells = dCollect();
   if (!Object.values(cells).some(c => Object.keys(c).length) && !confirm(t("d_empty_save").replace("{d}", dmy(day)))) return;
@@ -1132,20 +1135,17 @@ $("#dWa").onclick = () => sendWA(dayText($("#dDay").value, dCollect(), DAY.suppl
 
 // ---------- разделить сумму поставщика по точкам по доле выручки ----------
 moneyInput($("#spAmt"));
-let spDateManual = false;
-function spDefaultDate(){ // вчера от даты закупа
-  if (spDateManual && $("#spDate").value) return;
+function spYesterday(){ // выручка берётся за день до даты закупа
   const yd = new Date(($("#dDay").value || todayISO()) + "T12:00:00"); yd.setDate(yd.getDate() - 1);
-  $("#spDate").value = `${yd.getFullYear()}-${String(yd.getMonth() + 1).padStart(2, "0")}-${String(yd.getDate()).padStart(2, "0")}`;
+  return `${yd.getFullYear()}-${String(yd.getMonth() + 1).padStart(2, "0")}-${String(yd.getDate()).padStart(2, "0")}`;
 }
-$("#spDate").onchange = () => { spDateManual = !!$("#spDate").value; };
+function spDefaultDate(){}
 $("#spAmt").onkeydown = e => { if (e.key === "Enter") $("#spGo").click(); };
 $("#spGo").onclick = async () => {
   const info = $("#spInfo"), sid = $("#spSup").value, amt = Math.round(dNum($("#spAmt").value));
   if (!sid || !(amt > 0)) { info.innerHTML = `<span class="err">${t("sp_choose")}</span>`; return; }
-  if (!$("#spDate").value) spDefaultDate();
   info.innerHTML = `<small>${t("loading")}</small>`;
-  let r; try { r = await bApi(`/api/purchases/shares?day=${$("#spDate").value}&days=${$("#spBase").value}`); } catch (e) { info.innerHTML = `<span class="err">${esc(e.message)}</span>`; return; }
+  let r; try { r = await bApi(`/api/purchases/shares?day=${spYesterday()}&days=${$("#spBase").value}`); } catch (e) { info.innerHTML = `<span class="err">${esc(e.message)}</span>`; return; }
   if (!r.connected) { info.innerHTML = `<span class="err">${t("sp_off")}</span>`; return; }
   if (!r.total) { info.innerHTML = `<span class="err">${t("sp_norev")}</span>`; return; }
   // округляем до тенге, остаток — точке с наибольшей долей, чтобы сумма сошлась ровно
