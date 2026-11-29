@@ -187,8 +187,13 @@ def _totals(resp: dict) -> dict:
 _refreshing: set = set()
 
 
+_inflight: dict = {}
+_inflight_guard = threading.Lock()
+
+
 def _cached(key, fn, ttl=CACHE_SECONDS, stale=900):
-    """Кэш: свежее — сразу; устаревшее (до `stale` сек) — тоже сразу, а новое считается в фоне."""
+    """Кэш: свежее — сразу; устаревшее (до `stale` сек) — тоже сразу, а новое считается в фоне.
+    Если одно и то же уже считается — второй запрос ждёт первый, а не идёт в Paloma ещё раз."""
     hit = _cache.get(key)
     age = time.time() - hit[0] if hit else None
     if hit and age < ttl:
@@ -206,9 +211,27 @@ def _cached(key, fn, ttl=CACHE_SECONDS, stale=900):
                     _refreshing.discard(key)
             threading.Thread(target=bg, daemon=True).start()
         return hit[1]
-    val = fn()
-    _cache[key] = (time.time(), val)
-    return val
+    with _inflight_guard:
+        lk = _inflight.setdefault(key, threading.Lock())
+    with lk:
+        hit = _cache.get(key)                      # пока ждали — мог посчитать другой запрос
+        if hit and time.time() - hit[0] < ttl:
+            return hit[1]
+        val = fn()
+        _cache[key] = (time.time(), val)
+        return val
+
+
+def warm():
+    """Заранее подготовить «сегодня» и «вчера», чтобы сайт открывался сразу."""
+    if not connected():
+        return
+    for per in ("today", "yesterday"):
+        for fn in (report, shift_report):
+            try:
+                fn(per, "all")
+            except Exception:
+                pass
 
 
 # ---------------------------------------------------------------- точки и каталог
@@ -809,10 +832,15 @@ def revenue(date_from: str, date_to: str) -> dict:
         cfg = shifts_cfg()
         kind = {s_["name"]: ("day" if i == 0 else "night") for i, s_ in enumerate(cfg)}
         out, errs = {}, []
-        for acc in accounts():              # по очереди: Paloma даёт один отчёт за раз
+
+        def one(acc):                       # у каждой точки свой ключ — точки параллельно
+            return acc, _register_shifts(acc, None, a - timedelta(days=1), min(b + timedelta(days=1), t))
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            futs = [pool.submit(one, acc) for acc in accounts()]
+        for f, acc in zip(futs, accounts()):
             name = _point_name(acc)
             try:
-                for sh in _register_shifts(acc, None, a - timedelta(days=1), min(b + timedelta(days=1), t)):
+                for sh in f.result()[1]:
                     bd, sname = _biz_of_shift(sh["opened"], cfg)
                     if not (a <= bd <= b):
                         continue

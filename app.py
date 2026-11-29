@@ -22,8 +22,37 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-11-28.15"
+APP_VERSION = "2026-11-29.1"
 app = FastAPI(title="Food house — штаб агентов")
+
+# ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
+import threading as _th  # noqa: E402
+import time as _time  # noqa: E402
+from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
+
+app.add_middleware(GZipMiddleware, minimum_size=800)   # страницы и данные уходят сжатыми — в 3–5 раз меньше
+_last_seen = {"t": 0.0}
+
+
+def _warmer():
+    """Пока сайтом пользуются (последние 20 мин), держим «сегодня» и «вчера» свежими в памяти."""
+    _time.sleep(3)
+    paloma.warm()
+    while True:
+        _time.sleep(40)
+        if _time.time() - _last_seen["t"] < 20 * 60:
+            paloma.warm()
+
+
+@app.on_event("startup")
+def _start_warmer():
+    _th.Thread(target=_warmer, daemon=True).start()
+
+
+@app.get("/healthz")
+def healthz():
+    """Для пинга (UptimeRobot), чтобы Render не усыплял сайт."""
+    return {"ok": True}
 memory.init_db()
 
 # ---------- вход по паролю ----------
@@ -42,7 +71,9 @@ button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;backg
 
 @app.middleware("http")
 async def auth(request: Request, call_next):
-    if not PASSWORD or request.url.path == "/p" or request.url.path.startswith("/p/api/") or request.url.path in ("/login", "/logo.png", "/favicon.png", "/favicon.ico", "/apple-touch-icon.png") or request.url.path.startswith("/webhook/"):
+    if request.url.path.startswith("/api/"):
+        _last_seen["t"] = _time.time()
+    if not PASSWORD or request.url.path == "/p" or request.url.path.startswith("/p/api/") or request.url.path in ("/login", "/healthz", "/logo.png", "/favicon.png", "/favicon.ico", "/apple-touch-icon.png") or request.url.path.startswith("/webhook/"):
         return await call_next(request)
     if hmac.compare_digest(request.cookies.get("fh_auth", ""), TOKEN):
         return await call_next(request)
@@ -97,7 +128,7 @@ def js_file(name: str):
     fname = name + ".js"
     if fname not in STATIC_JS:
         raise HTTPException(404)
-    return FileResponse(BASE / fname, media_type="text/javascript", headers={"Cache-Control": "public, max-age=3600"})
+    return FileResponse(BASE / fname, media_type="text/javascript", headers={"Cache-Control": "public, max-age=604800"})
 
 
 IMAGES = {"logo.png": "image/png", "apple-touch-icon.png": "image/png", "favicon.png": "image/png", "favicon.ico": "image/x-icon"}
