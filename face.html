@@ -84,6 +84,8 @@ document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { L = b.dat
 applyLang();
 
 let TOKEN = ""; try { TOKEN = localStorage.getItem("fh_kiosk") || ""; } catch {}
+{ const m = location.hash.match(/k=([a-z0-9]+)/i);    // ссылка активации от владельца
+  if (m) { TOKEN = m[1]; try { localStorage.setItem("fh_kiosk", TOKEN); } catch {} history.replaceState(null, "", location.pathname); } }
 const MATCH = 0.5, MARGIN = 0.05, MIN_FACE = 0.18;      // строгость распознавания
 let FACES = [], MODE = "boot", streak = {id: null, n: 0}, unknownN = 0, cooldown = {}, busy = false;
 const status = (a, b = "") => { $("#st1").textContent = a; $("#st2").textContent = b; };

@@ -266,7 +266,12 @@
         <select id="staffPoint"></select>
       </div>
     </div>
-    <small style="display:block;margin:-2px 0 10px"><span data-i18n="fc_tablet">📷 Планшет для отметки:</span> <a id="fLink" href="/face" target="_blank" style="color:#67e8f9"></a></small>
+    <div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px">
+      <span data-i18n="fc_tablet2">📷 Включить планшет на кухне (без пароля):</span>
+      <button class="main" id="kWa" style="padding:8px 14px" data-i18n="fc_send">🟢 Отправить ссылку в WhatsApp</button>
+      <button class="copy" style="float:none" id="kCopy" data-i18n="fc_copy">📋 Скопировать ссылку</button>
+      <small style="width:100%" data-i18n="fc_kiosk_hint">Отправьте ссылку себе в WhatsApp и откройте её на планшете — он включится сразу. Ссылку не пересылайте посторонним.</small>
+    </div>
     <div id="staffBox"></div>
   </section>
 
@@ -471,6 +476,7 @@ const I18N = {
     h_days_all:"за всё время", h_mpdf:"PDF за месяц", h_days_n:"дн.", h_found:"найдено",
     f_link:"Планшет на кухне — отметка по лицу:", f_link_hint:"Откройте на планшете с камерой. Один раз введите пароль сайта. Сотрудник нажимает «Регистрация», вводит PIN и смотрит в камеру — дальше отмечается просто лицом.",
     f_face:"Лицо", f_none:"не записано", f_reset:"Сбросить лицо", f_reset_q:"Удалить сохранённое лицо сотрудника «{n}»? Ему нужно будет пройти регистрацию заново.", f_photo:"Фото при отметке",
+    fc_tablet2:"📷 Включить планшет на кухне (без пароля):", fc_send:"🟢 Отправить ссылку в WhatsApp", fc_copy:"📋 Скопировать ссылку", fc_kiosk_hint:"Отправьте ссылку себе в WhatsApp и откройте её на планшете — он включится сразу. Ссылку не пересылайте посторонним.",
     fc_h:"🙂 Приход и уход (фейс-контроль)", fc_tablet:"📷 Планшет для отметки:", fc_staff:"Сотрудники", fc_staff_hint:"— регистрируются сами на планшете",
     fc_empty:"Пока никто не зарегистрирован. Откройте планшет по ссылке выше: сотрудник нажимает «Регистрация», пишет имя и смотрит в камеру.",
     fc_del_q:"Удалить сотрудника «{n}»? Его лицо больше не будет узнаваться (отметки в журнале останутся).",
@@ -561,6 +567,7 @@ const I18N = {
     h_days_all:"барлық уақыт", h_mpdf:"Айлық PDF", h_days_n:"күн", h_found:"табылды",
     f_link:"Асханадағы планшет — бет арқылы белгі:", f_link_hint:"Камерасы бар планшетте ашыңыз. Сайт құпиясөзін бір рет енгізіңіз. Қызметкер «Тіркеу» басып, PIN енгізіп, камераға қарайды — кейін тек бетімен белгіленеді.",
     f_face:"Бет", f_none:"жазылмаған", f_reset:"Бетті өшіру", f_reset_q:"«{n}» қызметкердің сақталған бетін өшіру керек пе? Қайта тіркелуі керек болады.", f_photo:"Белгі кезіндегі фото",
+    fc_tablet2:"📷 Асханадағы планшетті қосу (құпиясөзсіз):", fc_send:"🟢 Сілтемені WhatsApp-қа жіберу", fc_copy:"📋 Сілтемені көшіру", fc_kiosk_hint:"Сілтемені өзіңізге WhatsApp-қа жіберіп, планшетте ашыңыз — ол бірден қосылады. Сілтемені бөгде адамдарға жібермеңіз.",
     fc_h:"🙂 Келу-кету (бет бақылау)", fc_tablet:"📷 Белгі планшеті:", fc_staff:"Қызметкерлер", fc_staff_hint:"— планшетте өздері тіркеледі",
     fc_empty:"Әзірге ешкім тіркелмеген. Жоғарыдағы сілтеме арқылы планшетті ашыңыз: қызметкер «Тіркеу» басып, атын жазып, камераға қарайды.",
     fc_del_q:"«{n}» қызметкерін өшіру керек пе? Оның беті енді танылмайды (журналдағы белгілер қалады).",
@@ -885,7 +892,9 @@ const ROLES = ["Кассир", "Оператор", "Повар", "Курьер",
 const ROLES_KK = {"Кассир":"Кассир", "Оператор":"Оператор", "Повар":"Аспаз", "Курьер":"Курьер", "Администратор":"Әкімші", "Другое":"Басқа"};
 const roleName = r => LANG === "kk" ? (ROLES_KK[r] || r) : r;
 const shiftLbl = s => s === "night" ? "🌙 " + (LANG === "kk" ? "Түнгі 21:00" : "Ночная 21:00") : "☀️ " + (LANG === "kk" ? "Күндізгі 09:00" : "Дневная 09:00");
-$("#fLink").textContent = location.origin + "/face";
+const kioskUrl = async () => (await (await fetch("/api/kiosk_link")).json()).url;
+$("#kWa").onclick = async () => { const u = await kioskUrl(); window.open("https://wa.me/?text=" + encodeURIComponent("Food house — планшет фейс-контроля: " + u), "_blank"); };
+$("#kCopy").onclick = async () => { const u = await kioskUrl(); try { await navigator.clipboard.writeText(u); $("#kCopy").textContent = t("copied"); } catch { prompt("", u); } };
 document.querySelectorAll("#staffPeriod button").forEach(b => b.onclick = () => { staffPeriod = b.dataset.p; document.querySelectorAll("#staffPeriod button").forEach(x => x.classList.toggle("on", x === b)); loadStaffTab(); });
 $("#staffPoint").onchange = () => loadStaffTab();
 async function loadStaffTab(){

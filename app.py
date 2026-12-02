@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-02.3"
+APP_VERSION = "2026-12-02.4"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -678,6 +678,13 @@ def face_activate(body: KioskAct):
     if PASSWORD and body.password.strip() != PASSWORD:
         raise HTTPException(400, "Неверный пароль")
     return {"token": _kiosk_token(), "points": memory.points()}
+
+
+@app.get("/api/kiosk_link")
+def kiosk_link(request: Request):
+    """Ссылка для планшета: владелец (уже вошёл на сайт) отправляет её на планшет — пароль вводить не нужно."""
+    base = str(request.base_url).rstrip("/").replace("http://", "https://") if "onrender.com" in str(request.base_url) else str(request.base_url).rstrip("/")
+    return {"url": f"{base}/face#k={_kiosk_token()}"}
 
 
 @app.get("/face/api/faces")
