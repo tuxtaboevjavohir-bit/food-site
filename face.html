@@ -38,6 +38,9 @@
   .cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
   .scan h2{margin:0;font-size:32px;text-align:center}.scan p{margin:0;color:var(--mute);font-size:19px;text-align:center}
   .cancel{border:0;background:#e5e7eb;color:var(--txt);border-radius:14px;padding:14px 30px;font-size:18px;font-weight:700}
+  .home-cam{width:min(62vw,40vh)}
+  .who{font-size:clamp(36px,6vw,56px);font-weight:800;text-align:center}
+  #choose p{font-size:20px}
   .res{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:#fff}
   .res.ok{background:var(--in)}.res.okout{background:var(--out)}.res.err{background:#dc2626}
   .res .ic{font-size:96px;line-height:1}.res h1{margin:0;font-size:clamp(34px,6vw,54px)}.res p{margin:0;font-size:clamp(22px,3.5vw,30px);opacity:.95}
@@ -56,28 +59,28 @@
 <div class="top"><img src="/logo.png" alt=""><b>Food house</b><div class="lang"><button data-l="ru">РУС</button><button data-l="kk">ҚАЗ</button></div></div>
 <div class="home" id="home">
   <div class="clock" id="clock">--:--</div><div class="date" id="date"></div>
-  <div class="btns" id="kitchenBtns" hidden>
-    <button class="big in" id="bIn" disabled><span>👋</span><b data-t="came">Пришёл</b></button>
-    <button class="big out" id="bOut" disabled><span>🏁</span><b data-t="left">Ушёл</b></button>
-  </div>
+  <div class="cam home-cam" id="homeCam" hidden></div>
   <button class="reg" id="bReg" hidden disabled>➕ <span data-t="regEmp">Зарегистрировать сотрудника</span></button>
   <div class="hint" id="hint"></div>
 </div>
 <div class="scan" id="scan" hidden><div class="cam" id="camBox"><video id="vid" autoplay muted playsinline></video></div>
   <h2 id="scanT"></h2><p id="scanS"></p><div class="bar" id="bar" hidden><i id="pb"></i></div><button class="cancel" id="bCancel" data-t="cancel">Отмена</button></div>
 <div class="res" id="res" hidden></div>
+<div class="scan" id="choose" hidden><div class="who" id="who"></div><p data-t="choose">Выберите:</p>
+  <div class="btns"><button class="big in" id="bIn"><span>👋</span><b data-t="came">Пришёл</b></button><button class="big out" id="bOut"><span>🏁</span><b data-t="left">Ушёл</b></button></div>
+  <button class="cancel" id="bNo" data-t="notme">Это не я</button></div>
 <div class="form" id="form" hidden><div class="fbox" id="fbox"></div></div>
 <script type="module">
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const T = {
-  ru:{came:"Пришёл", left:"Ушёл", regEmp:"Зарегистрировать сотрудника", cancel:"Отмена", loading:"Подготовка… (первый раз до минуты)", ready:"Нажмите кнопку и посмотрите в камеру",
+  ru:{came:"Пришёл", left:"Ушёл", regEmp:"Зарегистрировать сотрудника", cancel:"Отмена", loading:"Подготовка… (первый раз до минуты)", ready:"Посмотрите в камеру", choose:"Выберите:", notme:"Это не я",
       readyAdmin:"Сотрудник встаёт перед планшетом — нажмите кнопку", look:"Посмотрите в камеру", lookSub:"Держите лицо в круге", closer:"Подойдите ближе", camErr:"Нет доступа к камере",
       camHint:"Разрешите камеру для этого сайта в настройках и обновите страницу", notFound:"Лицо не узнано", notFoundSub:"Попробуйте ещё раз или обратитесь к администратору",
       inok:"пришёл", outok:"ушёл", late:"Опоздание", min:"мин", noFaces:"Сотрудники ещё не зарегистрированы", act:"Активация планшета", actSub:"Откройте ссылку из раздела «Персонал» или введите пароль сайта",
       password:"Пароль", activate:"Активировать", wrongPw:"Неверный пароль", newEmp:"Новый сотрудник", yourName:"Имя и фамилия", next:"Дальше", regLook:"смотрите в камеру",
       regSub:"Чуть поверните голову влево и вправо", regOk:"Сотрудник зарегистрирован", regFail:"Лицо не видно — встаньте ближе к свету", already:"Уже зарегистрирован", err:"Ошибка"},
-  kk:{came:"Келдім", left:"Кеттім", regEmp:"Қызметкерді тіркеу", cancel:"Болдырмау", loading:"Дайындалуда… (бірінші рет бір минутқа дейін)", ready:"Батырманы басып, камераға қараңыз",
+  kk:{came:"Келдім", left:"Кеттім", regEmp:"Қызметкерді тіркеу", cancel:"Болдырмау", loading:"Дайындалуда… (бірінші рет бір минутқа дейін)", ready:"Камераға қараңыз", choose:"Таңдаңыз:", notme:"Бұл мен емес",
       readyAdmin:"Қызметкер планшет алдына тұрады — батырманы басыңыз", look:"Камераға қараңыз", lookSub:"Бетіңізді шеңбер ішінде ұстаңыз", closer:"Жақынырақ келіңіз", camErr:"Камераға рұқсат жоқ",
       camHint:"Баптауларда осы сайтқа камераға рұқсат беріп, бетті жаңартыңыз", notFound:"Бет танылмады", notFoundSub:"Қайталап көріңіз немесе әкімшіге хабарласыңыз",
       inok:"келді", outok:"кетті", late:"Кешігу", min:"мин", noFaces:"Қызметкерлер әлі тіркелмеген", act:"Планшетті іске қосу", actSub:"«Персонал» бөліміндегі сілтемені ашыңыз немесе сайт құпиясөзін енгізіңіз",
@@ -94,25 +97,32 @@ function tick(){ const d = new Date(); $("#clock").textContent = d.toLocaleTimeS
 setInterval(tick, 5000);
 
 // ---------- ключ и режим (кухня / админ) из ссылки «Персонала» ----------
+const ck = n => (document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")) || [])[1] || "";
+const save = () => { try { localStorage.setItem("fh_kiosk", TOKEN); localStorage.setItem("fh_kmode", KMODE); } catch {}
+  document.cookie = `fh_kiosk=${TOKEN}; max-age=31536000; path=/; SameSite=Lax`; document.cookie = `fh_kmode=${KMODE}; max-age=31536000; path=/; SameSite=Lax`; };
 let TOKEN = "", KMODE = "kitchen";
-try { TOKEN = localStorage.getItem("fh_kiosk") || ""; KMODE = localStorage.getItem("fh_kmode") === "admin" ? "admin" : "kitchen"; } catch {}
+try { TOKEN = localStorage.getItem("fh_kiosk") || ""; KMODE = localStorage.getItem("fh_kmode") || ""; } catch {}
+TOKEN = TOKEN || ck("fh_kiosk"); KMODE = (KMODE || ck("fh_kmode")) === "admin" ? "admin" : "kitchen";
 { const m = location.hash.match(/k=([a-z0-9-]+)/i), md = location.hash.match(/m=(admin|kitchen)/);
-  if (m) { TOKEN = m[1]; KMODE = md ? md[1] : "kitchen"; try { localStorage.setItem("fh_kiosk", TOKEN); localStorage.setItem("fh_kmode", KMODE); } catch {} history.replaceState(null, "", location.pathname); } }
-$("#kitchenBtns").hidden = KMODE === "admin"; $("#bReg").hidden = KMODE !== "admin";
+  if (m) { TOKEN = m[1]; KMODE = md ? md[1] : "kitchen"; }     // ссылку не обрезаем — ключ остаётся в закладке
+  if (TOKEN) save(); }
+$("#bReg").hidden = KMODE !== "admin";
 applyLang();
 
 async function api(url, body){
   const r = await fetch(url, {method: body ? "POST" : "GET", headers: {"Content-Type": "application/json", "X-Kiosk": TOKEN}, body: body ? JSON.stringify(body) : undefined});
   const d = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(d.detail || r.status); e.code = r.status; throw e; } return d;
 }
-const show = id => ["home", "scan", "res", "form"].forEach(x => $("#" + x).hidden = x !== id);
+const show = id => { ["home", "scan", "res", "form", "choose"].forEach(x => $("#" + x).hidden = x !== id);
+  // видео одно: на главном экране кухни — в круге на главной, при регистрации — в круге проверки
+  const box = id === "home" && KMODE === "kitchen" ? $("#homeCam") : $("#camBox"); if (vid.parentNode !== box) box.appendChild(vid); vid.play().catch(() => {}); };
 function activate(){
   return new Promise(res => { show("form");
     $("#fbox").innerHTML = `<h2>🔐 ${t("act")}</h2><p style="margin:0;color:var(--mute)">${t("actSub")}</p><input id="pw" type="password" placeholder="${t("password")}">
       <div id="pwErr" style="color:#dc2626"></div><button class="go" id="pwGo">${t("activate")}</button>`;
     const go = async () => { try { const r = await api("/face/api/activate", {password: $("#pw").value}); TOKEN = r.token; KMODE = "admin";
-        try { localStorage.setItem("fh_kiosk", TOKEN); localStorage.setItem("fh_kmode", "admin"); } catch {}
-        $("#kitchenBtns").hidden = true; $("#bReg").hidden = false; show("home"); res(); } catch { $("#pwErr").textContent = t("wrongPw"); } };
+        save();
+        $("#bReg").hidden = false; show("home"); res(); } catch { $("#pwErr").textContent = t("wrongPw"); } };
     $("#pwGo").onclick = go; $("#pw").onkeydown = e => { if (e.key === "Enter") go(); }; });
 }
 let FACES = [], POINTS = [];
@@ -155,31 +165,40 @@ function result(cls, icon, title, sub, ms = 3000){
   setTimeout(() => show("home"), ms);
 }
 
-// ---------- кухня: нажал кнопку → проверка лица → запись ----------
-async function verify(kind){
-  if (!READY) return;
-  if (!FACES.length) return result("err", "⚠️", t("noFaces"), "", 3000);
-  cancelled = false; show("scan"); $("#bar").hidden = true; ring("#2563eb55");
-  $("#scanT").textContent = t("look"); $("#scanS").textContent = t("lookSub");
-  try { await camOn(); } catch { return result("err", "📷", t("camErr"), t("camHint"), 5000); }
-  const until = Date.now() + 8000; let hit = null, streak = null, n = 0;
-  while (!cancelled && Date.now() < until) {
-    const det = await detect().catch(() => null);
-    if (det && det.detection.box.width < vid.videoWidth * MIN_FACE) { $("#scanS").textContent = t("closer"); ring("#f59e0b"); }
-    else if (det) { const m = best(det.descriptor);
-      if (m) { ring("#16a34a"); n = streak === m.f.id ? n + 1 : 1; streak = m.f.id; if (n >= 2) { hit = m.f; break; } }
-      else { ring("#dc2626"); streak = null; n = 0; } }
-    await sleep(120);
+// ---------- кухня: камера узнаёт лицо → появляются кнопки «Пришёл / Ушёл» ----------
+let SCAN = false, streak = {id: null, n: 0}, unknownN = 0, quiet = {}, picked = null, chooseTimer = null;
+const homeRing = c => $("#homeCam").style.setProperty("--ring", c);
+async function scanLoop(){
+  if (SCAN && !$("#home").hidden && vid.readyState >= 2) {
+    try {
+      const det = await detect();
+      if (!det) { homeRing("#2563eb55"); streak = {id: null, n: 0}; unknownN = 0; hint(FACES.length ? "ready" : "noFaces"); }
+      else if (det.detection.box.width < vid.videoWidth * MIN_FACE) { homeRing("#f59e0b"); hint("closer"); }
+      else { const m = best(det.descriptor);
+        if (m && !(quiet[m.f.id] > Date.now())) { homeRing("#16a34a"); unknownN = 0;
+          streak = streak.id === m.f.id ? {id: m.f.id, n: streak.n + 1} : {id: m.f.id, n: 1};
+          if (streak.n >= 2) { streak = {id: null, n: 0}; return choose(m.f); } }
+        else if (!m) { homeRing("#dc2626"); streak = {id: null, n: 0}; if (++unknownN >= 3) hint("notFound"); } }
+    } catch {}
   }
-  if (cancelled) return show("home");
-  if (!hit) return result("err", "🙁", t("notFound"), t("notFoundSub"), 3500);
-  try {
-    const r = await api("/face/api/checkin", {staff_id: hit.id, kind, photo: snapshot()});
-    result(kind === "in" ? "ok" : "okout", kind === "in" ? "✅" : "👋", hit.name, `${kind === "in" ? t("inok") : t("outok")} · <b>${r.ts.slice(11, 16)}</b>${r.late ? `<br>${t("late")}: ${r.late} ${t("min")}` : ""}`, 3500);
-  } catch (e) { result("err", "⚠️", hit.name, esc(e.message), 3500); }
+  setTimeout(scanLoop, 350);
 }
-$("#bIn").onclick = () => verify("in");
-$("#bOut").onclick = () => verify("out");
+function choose(f){
+  picked = {f, photo: snapshot()}; $("#who").textContent = f.name; show("choose");
+  clearTimeout(chooseTimer); chooseTimer = setTimeout(() => { quiet[f.id] = Date.now() + 15000; back(); }, 12000);   // никто не нажал — назад
+  setTimeout(scanLoop, 350);
+}
+function back(){ picked = null; clearTimeout(chooseTimer); show("home"); }
+async function mark(kind){
+  if (!picked) return; const {f, photo} = picked; picked = null; clearTimeout(chooseTimer);
+  try { const r = await api("/face/api/checkin", {staff_id: f.id, kind, photo});
+    result(kind === "in" ? "ok" : "okout", kind === "in" ? "✅" : "👋", f.name, `${kind === "in" ? t("inok") : t("outok")} · <b>${r.ts.slice(11, 16)}</b>${r.late ? `<br>${t("late")}: ${r.late} ${t("min")}` : ""}`, 3000); }
+  catch (e) { result("err", "⚠️", f.name, esc(e.message), 3500); }
+  quiet[f.id] = Date.now() + 20000;
+}
+$("#bIn").onclick = () => mark("in");
+$("#bOut").onclick = () => mark("out");
+$("#bNo").onclick = () => { if (picked) quiet[picked.f.id] = Date.now() + 5000; back(); };
 
 // ---------- админ: регистрация сотрудника ----------
 const ROLES = {ru: ["Повар", "Кассир", "Курьер", "Оператор", "Администратор", "Другое"], kk: ["Аспаз", "Кассир", "Курьер", "Оператор", "Әкімші", "Басқа"]};
@@ -221,7 +240,8 @@ async function capture(me){
   try { await loadFaces(); } catch (e) { hint(null, "⚠️ " + e.message); return; }
   try { await loadModels(); } catch (e) { hint(null, "⚠️ " + (e.message || e)); return; }
   try { await camOn(); } catch { hint("camHint"); }       // спросим разрешение на камеру заранее
-  READY = true; document.querySelectorAll("#bIn,#bOut,#bReg").forEach(b => b.disabled = false);
+  READY = true; $("#bReg").disabled = false;
+  if (KMODE === "kitchen") { $("#homeCam").hidden = false; show("home"); SCAN = true; scanLoop(); }
   hint(KMODE === "admin" ? "readyAdmin" : "ready");
   setInterval(() => loadFaces().catch(() => {}), 5 * 60000);
 })();
