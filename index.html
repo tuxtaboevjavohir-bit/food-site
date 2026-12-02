@@ -193,6 +193,12 @@
   .editbar{margin-top:10px;padding:8px 12px;border-radius:10px;background:#422006aa;border:1px solid #f59e0b88;color:#fde68a;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .pdfbtn{margin-left:8px;background:none;border:1px solid #22d3ee66;color:#67e8f9;border-radius:7px;padding:2px 8px;cursor:pointer;font:inherit;font-size:12px}
   .pdfbtn:hover{background:#22d3ee22}
+  .mgroup{margin:8px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .mgroup>summary{cursor:pointer;list-style:none;padding:10px 14px;background:#0e244066;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .mgroup>summary::-webkit-details-marker{display:none}
+  .mgroup>summary::before{content:"▸";color:#67e8f9;transition:transform .2s}.mgroup[open]>summary::before{transform:rotate(90deg)}
+  .mgroup>summary .mt{margin-left:auto;color:#67e8f9;font-weight:700}
+  .mgroup .md{padding:0 8px 8px}
   .supadd{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
   .suprow{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
   .suprow span{flex:1}
@@ -468,6 +474,7 @@ const I18N = {
     d_pdf:"📄 PDF за день", d_pdf_unsaved:"Есть несохранённые изменения — в PDF попадёт то, что сохранено. Продолжить?", h_edit:"Исправить",
     d_editing:"Открыт сохранённый закуп за {d}. Исправьте суммы и нажмите «Сохранить» — день перезапишется.", d_del:"Удалить день", d_del_q:"Удалить весь закуп за {d}?", d_deleted:"удалён",
     h_search:"Поиск даты: 27 или 27.11", h_notfound:"За «{q}» ничего не сохранено.",
+    h_days_all:"за всё время", h_mpdf:"PDF за месяц", h_days_n:"дн.", h_found:"найдено",
     sh_checks:"чеков", sh_total:"Все точки", sh_share:"доля выручки",
     tab_buy:"Закуп", buy_h:"Закуп и оплаты поставщикам", b_pdf:"📄 Скачать PDF", b_new:"Новая запись", b_edit:"Изменить запись", b_k_buy:"📦 Закуп", b_k_pay:"💳 Оплата",
     b_amt:"Сумма, ₸", b_note:"Комментарий (накладная, что привезли)", b_hint:"«Закуп» — сколько привёз поставщик (долг растёт). «Оплата» — сколько вы ему заплатили (долг уменьшается).",
@@ -552,6 +559,7 @@ const I18N = {
     d_pdf:"📄 Күндік PDF", d_pdf_unsaved:"Сақталмаған өзгерістер бар — PDF-ке сақталғаны түседі. Жалғастыру керек пе?", h_edit:"Түзету",
     d_editing:"{d} күнгі сақталған сатып алу ашық. Сомаларды түзетіп, «Сақтау» басыңыз — күн қайта жазылады.", d_del:"Күнді өшіру", d_del_q:"{d} күнгі барлық сатып алуды өшіру керек пе?", d_deleted:"өшірілді",
     h_search:"Күнді іздеу: 27 немесе 27.11", h_notfound:"«{q}» бойынша ештеңе сақталмаған.",
+    h_days_all:"барлық уақыт", h_mpdf:"Айлық PDF", h_days_n:"күн", h_found:"табылды",
     sh_checks:"чек", sh_total:"Барлық нүктелер", sh_share:"түсім үлесі",
     tab_buy:"Сатып алу", buy_h:"Жеткізушілерден сатып алу және төлемдер", b_pdf:"📄 PDF жүктеу", b_new:"Жаңа жазба", b_edit:"Жазбаны өзгерту", b_k_buy:"📦 Сатып алу", b_k_pay:"💳 Төлем",
     b_amt:"Сома, ₸", b_note:"Түсініктеме (жүкқұжат, не әкелді)", b_hint:"«Сатып алу» — жеткізуші қанша әкелді (қарыз өседі). «Төлем» — сіз қанша төледіңіз (қарыз азаяды).",
@@ -1124,7 +1132,7 @@ $("#dSave").onclick = async () => {
   if (!Object.values(cells).some(c => Object.keys(c).length) && !confirm(t("d_empty_save").replace("{d}", dmy(day)))) return;
   try { DAY = await bApi("/api/purchases/day", "POST", {day, cells}); renderDay();
     flashMsg(`✅ ${dmy(day)} — ${t("d_ok2")} (${fmt(Object.values(cells).reduce((a, c) => a + Object.values(c).reduce((x, y) => x + y, 0), 0))} ₸)`, 5000); $("#spInfo").innerHTML = "";
-    const [y, m] = day.split("-"); if ($("#bYear").value !== y) $("#bYear").value = y; if ($("#bMonth").value !== "0" && +$("#bMonth").value !== +m) $("#bMonth").value = String(+m);
+    if (HOPEN) HOPEN.add(day.slice(0, 7));
     await loadBuyDays(); const tr = document.querySelector(`.hrow[data-d="${day}"]`); if (tr) { tr.classList.add("new-flash"); setTimeout(() => tr.classList.remove("new-flash"), 2500); } }
   catch (e) { $("#dMsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 };
@@ -1172,62 +1180,68 @@ async function loadBuy(){
   if (!dDirty) loadDay();
   loadBuyDays();
 }
+let ALLDAYS = [], DAYPTS = [];
 async function loadBuyDays(){
-  try { BUY = await bApi("/api/purchases?" + bQuery()); renderBuyDays(); } catch (e) { $("#buyBox").innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+  try { const r = await bApi("/api/purchases/days"); ALLDAYS = r.daily || []; DAYPTS = r.points || []; renderBuyDays(); }
+  catch (e) { $("#buyBox").innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
 }
 function histDays(){ // {день: {cells: {точка: {sid: сумма}}, pts: {точка: итого}, total}}
   const days = {};
-  (BUY.daily || []).forEach(r => { const d = days[r.day] || (days[r.day] = {cells: {}, pts: {}, total: 0});
+  ALLDAYS.forEach(r => { const d = days[r.day] || (days[r.day] = {cells: {}, pts: {}, total: 0});
     const c = d.cells[r.point] || (d.cells[r.point] = {}); for (const k in r.cells) c[k] = (c[k] || 0) + r.cells[k];
     d.pts[r.point] = (d.pts[r.point] || 0) + r.total; d.total += r.total; });
   return days;
 }
-let HSEARCH = "", hTimer = null;
+let HSEARCH = "", hTimer = null, HOPEN = null;
 const hNorm = v => String(v || "").trim().replace(/[\/,\-\s]+/g, ".").replace(/\.+$/, "");
-async function hFind(openFirst){
-  const q = hNorm(HSEARCH);
-  // полная дата (дд.мм или дд.мм.гггг) из другого месяца — переключаем месяц и год
-  // пока печатаете — только полная форма (27.11 или 27.11.2026); по Enter — любая (27.1)
-  const m = openFirst ? q.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/) : q.match(/^(\d{1,2})\.(\d{2})(?:\.(\d{4}))?$/);
-  if (m) {
-    const dd = m[1].padStart(2, "0"), mm = +m[2], yy = m[3] ? (m[3].length === 2 ? "20" + m[3] : m[3]) : $("#bYear").value;
-    if (mm >= 1 && mm <= 12 && ($("#bYear").value !== yy || ($("#bMonth").value !== "0" && +$("#bMonth").value !== mm))) {
-      if (![...$("#bYear").options].some(o => o.value === yy)) $("#bYear").add(new Option(yy, yy));
-      $("#bYear").value = yy; $("#bMonth").value = String(mm); await loadBuyDays();
-    } else renderBuyDays();
-    HSEARCH = `${dd}.${String(mm).padStart(2, "0")}` + (m[3] ? "." + yy : "");
-  } else renderBuyDays();
+const hMatch = (k, q) => { if (!q) return true; const d = dmy(k); if (d.includes(q) || k.includes(q)) return true;
+  const m = q.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/); // 5.1 → 05.01
+  if (m) { const s = m[1].padStart(2, "0") + "." + m[2].padStart(2, "0") + (m[3] ? "." + (m[3].length === 2 ? "20" + m[3] : m[3]) : ""); return d.startsWith(s); }
+  return MON()[+k.slice(5, 7) - 1].toLowerCase().startsWith(q.toLowerCase()); };
+function hFind(openFirst){
+  renderBuyDays();
   const inp = $("#hSearch"); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
-  const first = document.querySelector(".hrow");
-  if (first && document.querySelectorAll(".hrow").length === 1) { first.classList.add("new-flash"); if (openFirst) first.click(); }
-  else if (first && openFirst) first.click();
+  const rows = document.querySelectorAll(".hrow");
+  if (rows.length === 1) rows[0].classList.add("new-flash");
+  if (openFirst && rows.length) rows[0].click();
 }
 function renderBuyDays(){
   const days = histDays(), keys = Object.keys(days).sort().reverse();
-  const pts = [...new Set([...(DAY ? DAY.points : []), ...(BUY.daily || []).map(r => r.point)])].filter(p => keys.some(k => days[k].pts[p] !== undefined) || (DAY && DAY.points.includes(p)));
-  const sumPts = {}; let sumAll = 0; (hNorm($("#hSearch")?.value || HSEARCH) ? keys.filter(k => dmy(k).includes(hNorm($("#hSearch")?.value || HSEARCH)) || k.includes(hNorm($("#hSearch")?.value || HSEARCH))) : keys).forEach(k => { pts.forEach(p => sumPts[p] = (sumPts[p] || 0) + (days[k].pts[p] || 0)); sumAll += days[k].total; });
-  const q = hNorm($("#hSearch")?.value || HSEARCH);
-  const shown = q ? keys.filter(k => dmy(k).includes(q) || k.includes(q)) : keys;
-  let h = `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px"><h3 style="margin:0">${t("h_days")} <small>(${t("h_click")})</small></h3>
+  const pts = [...new Set([...DAYPTS, ...ALLDAYS.map(r => r.point)])].filter(p => p || ALLDAYS.some(r => r.point === p));
+  const q = hNorm(HSEARCH), shown = keys.filter(k => hMatch(k, q));
+  // группы по месяцам: новые сверху
+  const groups = {}; shown.forEach(k => (groups[k.slice(0, 7)] = groups[k.slice(0, 7)] || []).push(k));
+  const months = Object.keys(groups).sort().reverse();
+  if (HOPEN === null) HOPEN = new Set(months.slice(0, 1));
+  const head = `<tr><th>${t("date")}</th>${pts.map(p => `<th>${esc(p)}</th>`).join("")}<th>${t("d_total")}</th><th></th></tr>`;
+  const row = k => `<tr class="hrow ${DAY && DAY.day === k ? "on" : ""}" data-d="${k}"><td style="white-space:nowrap"><b>${dmy(k)}</b> <button class="pdfbtn" data-pdf="${k}">📄 PDF</button></td>${pts.map(p => `<td>${days[k].pts[p] ? fmt(days[k].pts[p]) : "·"}</td>`).join("")}<td class="tt">${fmt(days[k].total)}</td>
+      <td class="st-act" style="white-space:nowrap"><button data-open="${k}" title="${t("h_edit")}">✏️</button><button data-wa="${k}" title="WhatsApp">🟢</button><button data-del="${k}" title="${t("d_del")}">🗑</button></td></tr>`;
+  const mBlock = ym => { const ks = groups[ym], sp = {}; let tot = 0;
+    ks.forEach(k => { pts.forEach(p => sp[p] = (sp[p] || 0) + (days[k].pts[p] || 0)); tot += days[k].total; });
+    const open = q || HOPEN.has(ym);
+    return `<details class="mgroup" data-ym="${ym}" ${open ? "open" : ""}><summary><b>${MON()[+ym.slice(5) - 1]} ${ym.slice(0, 4)}</b><small>${ks.length} ${t("h_days_n")}</small>
+      <button class="pdfbtn" data-mpdf="${ym}">📄 ${t("h_mpdf")}</button><span class="mt">${fmt(tot)} ₸</span></summary>
+      <div class="md" style="overflow-x:auto"><table class="htab">${head}${ks.map(row).join("")}
+      <tr class="sum"><td><b>${t("d_total")}</b></td>${pts.map(p => `<td><b>${fmt(sp[p])}</b></td>`).join("")}<td class="tt">${fmt(tot)}</td><td></td></tr></table></div></details>`; };
+  let h = `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px"><h3 style="margin:0">${t("h_days")} <small>(${t("h_days_all")} · ${t("h_click")})</small></h3>
     <input type="search" id="hSearch" class="dinp" style="width:290px;max-width:100%" placeholder="🔍 ${t("h_search")}" value="${esc(HSEARCH)}" autocomplete="off"></div>
-    ${q && !shown.length ? `<small class="err">${t("h_notfound").replace("{q}", esc(HSEARCH))}</small>` : ""}` + (keys.length ? `<div class="md" style="overflow-x:auto"><table class="htab">
-    <tr><th>${t("date")}</th>${pts.map(p => `<th>${esc(p)}</th>`).join("")}<th>${t("d_total")}</th><th></th></tr>
-    ${shown.map(k => `<tr class="hrow ${DAY && DAY.day === k ? "on" : ""}" data-d="${k}"><td style="white-space:nowrap"><b>${dmy(k)}</b> <button class="pdfbtn" data-pdf="${k}">📄 PDF</button></td>${pts.map(p => `<td>${days[k].pts[p] ? fmt(days[k].pts[p]) : "·"}</td>`).join("")}<td class="tt">${fmt(days[k].total)}</td>
-      <td class="st-act" style="white-space:nowrap"><button data-open="${k}" title="${t("h_edit")}">✏️</button><button data-wa="${k}" title="WhatsApp">🟢</button><button data-del="${k}" title="${t("d_del")}">🗑</button></td></tr>`).join("")}
-    <tr class="sum"><td><b>${t("d_total")}</b></td>${pts.map(p => `<td><b>${fmt(sumPts[p])}</b></td>`).join("")}<td class="tt">${fmt(sumAll)}</td><td></td></tr>
-  </table></div>` : `<small>${t("h_empty")}</small>`) + `</div>`;
-  h += `<details class="card"><summary><b>${t("b_sups")}</b> <small>(${t("h_sups_hint")})</small></summary>
+    ${q ? (shown.length ? `<small>${t("h_found")}: ${shown.length}</small>` : `<small class="err">${t("h_notfound").replace("{q}", esc(HSEARCH))}</small>`) : ""}` +
+    (keys.length ? months.map(mBlock).join("") : `<small>${t("h_empty")}</small>`) + `</div>`;
+  h += `<details class="card" id="supBox"><summary><b>${t("b_sups")}</b> <small>(${t("h_sups_hint")})</small></summary>
     ${BSUPS.filter(s => s.active).map(s => `<div class="suprow"><span><b>${esc(s.name)}</b></span>
       <span class="st-act" style="flex:0;white-space:nowrap"><button data-sr="${s.id}" title="${t("st_edit")}">✎</button><button data-sd="${s.id}" title="${t("b_del_sup")}">🗑</button></span></div>`).join("")}
     <div class="supadd"><input type="text" id="bNewSup" placeholder="${t("b_add_sup")}"><button class="main" id="bAddSup" style="padding:8px 14px">${t("b_add")}</button></div></details>`;
-  const open = $("#buyBox details")?.open; $("#buyBox").innerHTML = h; if (open) $("#buyBox details").open = true;
+  const supOpen = $("#supBox")?.open; $("#buyBox").innerHTML = h; if (supOpen) $("#supBox").open = true;
+  document.querySelectorAll(".mgroup").forEach(d => d.addEventListener("toggle", () => { if (!q) d.open ? HOPEN.add(d.dataset.ym) : HOPEN.delete(d.dataset.ym); }));
+  document.querySelectorAll("[data-mpdf]").forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const [y, m] = b.dataset.mpdf.split("-");
+    window.location.href = `/api/purchases/pdf?year=${y}&month=${+m}&lang=${LANG}`; });
   const openDay = k => { if (dDirty && !confirm(t("d_unsaved") + ". OK?")) return; $("#dDay").value = k; $("#spInfo").innerHTML = ""; loadDay().then(renderBuyDays);
     window.scrollTo({top: $("#buy").offsetTop - 80, behavior: "smooth"}); };
   document.querySelectorAll(".hrow").forEach(tr => tr.onclick = e => { const b = e.target.closest("button"); if (!b || b.dataset.open) openDay(tr.dataset.d); });
   document.querySelectorAll("[data-pdf]").forEach(b => b.onclick = e => { e.stopPropagation(); dayPdf(b.dataset.pdf); });
   const hs = $("#hSearch");
-  hs.oninput = () => { HSEARCH = hs.value; clearTimeout(hTimer); hTimer = setTimeout(hFind, 350); };
-  hs.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(hTimer); hFind(true); } };
+  hs.oninput = () => { HSEARCH = hs.value; clearTimeout(hTimer); hTimer = setTimeout(hFind, 300); };
+  hs.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(hTimer); HSEARCH = hs.value; hFind(true); } };
   document.querySelectorAll("[data-del]").forEach(b => b.onclick = e => { e.stopPropagation(); delDay(b.dataset.del); });
   document.querySelectorAll("[data-wa]").forEach(b => b.onclick = e => { e.stopPropagation(); const d = days[b.dataset.wa];
     sendWA(dayText(b.dataset.wa, d.cells, BSUPS, pts)); });
@@ -1238,7 +1252,6 @@ function renderBuyDays(){
   $("#bAddSup").onclick = async () => { const n = $("#bNewSup").value.trim(); if (!n) return; try { await bApi("/api/suppliers", "POST", {name: n}); dDirty = false; loadBuy(); } catch (e) { alert(e.message); } };
   $("#bNewSup").onkeydown = e => { if (e.key === "Enter") $("#bAddSup").click(); };
 }
-["#bYear", "#bMonth"].forEach(s => $(s).onchange = loadBuyDays);
 $("#bPdf").onclick = () => { window.location.href = "/api/purchases/pdf?" + bQuery() + "&lang=" + LANG; };
 $("#stFilter").onchange = renderStock; $("#stSearch").oninput = renderStock;
 $("#stAsk").onclick = () => {

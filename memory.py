@@ -653,6 +653,19 @@ def purchase_day_save(day: str, cells: dict) -> int:
     return len(rows)
 
 
+def purchase_days_all() -> list:
+    """Все сохранённые дни закупа за всё время: [{day, point, cells{sid: сумма}, total}], новые сверху."""
+    rows = {}
+    for r in _run("SELECT day, point, supplier_id, SUM(amount) AS s FROM purchases WHERE kind = 'buy' "
+                  "GROUP BY day, point, supplier_id", fetch="all"):
+        k = (r["day"], r["point"] or "")
+        x = rows.setdefault(k, {"day": r["day"], "point": r["point"] or "", "cells": {}, "total": 0.0})
+        x["cells"][str(r["supplier_id"])] = (r["s"] or 0)
+        x["total"] += r["s"] or 0
+    order = {p: i for i, p in enumerate(points())}
+    return sorted(rows.values(), key=lambda d: (d["day"], -order.get(d["point"], 99)), reverse=True)
+
+
 def purchase_report(year: int, month: int = 0, point: str = "", day: str = "") -> dict:
     """Отчёт по поставщикам за год (month=0) или за месяц.
     Долг считается накопительно: долг на начало + закуп − оплачено = долг на конец."""

@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-11-29.4"
+APP_VERSION = "2026-12-02.1"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -445,6 +445,12 @@ def _day_revenue(day: str) -> dict:
         return {"revenue_on": paloma.connected(), "revenue": {}, "revenue_errors": [str(e)]}
     return {"revenue_on": bool(rv.get("connected")), "revenue_errors": rv.get("errors", []),
             "revenue": {p: v[day] for p, v in rv.get("points", {}).items() if day in v}}
+
+
+@app.get("/api/purchases/days")
+def purchases_days():
+    """Все сохранённые дни закупа — для списка «Сохранённые дни»."""
+    return {"daily": memory.purchase_days_all(), "points": memory.points()}
 
 
 @app.get("/api/purchases/shares")
