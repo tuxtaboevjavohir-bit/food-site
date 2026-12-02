@@ -74,13 +74,13 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const T = {
-  ru:{came:"Пришёл", left:"Ушёл", regEmp:"Зарегистрировать сотрудника", cancel:"Отмена", loading:"Подготовка… (первый раз до минуты)", ready:"Посмотрите в камеру", choose:"Выберите:", notme:"Это не я",
+  ru:{came:"Пришёл", left:"Ушёл", regEmp:"Зарегистрировать сотрудника", cancel:"Отмена", loading:"Подготовка… (первый раз до минуты)", ready:"Посмотрите в камеру", choose:"Выберите:", notme:"Это не я", shDay:"Дневная смена 09:00–21:00", shNight:"Ночная смена 21:00–09:00",
       readyAdmin:"Сотрудник встаёт перед планшетом — нажмите кнопку", look:"Посмотрите в камеру", lookSub:"Держите лицо в круге", closer:"Подойдите ближе", camErr:"Нет доступа к камере",
       camHint:"Разрешите камеру для этого сайта в настройках и обновите страницу", notFound:"Лицо не узнано", notFoundSub:"Попробуйте ещё раз или обратитесь к администратору",
       inok:"пришёл", outok:"ушёл", late:"Опоздание", min:"мин", noFaces:"Сотрудники ещё не зарегистрированы", act:"Активация планшета", actSub:"Откройте ссылку из раздела «Персонал» или введите пароль сайта",
       password:"Пароль", activate:"Активировать", wrongPw:"Неверный пароль", newEmp:"Новый сотрудник", yourName:"Имя и фамилия", next:"Дальше", regLook:"смотрите в камеру",
       regSub:"Чуть поверните голову влево и вправо", regOk:"Сотрудник зарегистрирован", regFail:"Лицо не видно — встаньте ближе к свету", already:"Уже зарегистрирован", err:"Ошибка"},
-  kk:{came:"Келдім", left:"Кеттім", regEmp:"Қызметкерді тіркеу", cancel:"Болдырмау", loading:"Дайындалуда… (бірінші рет бір минутқа дейін)", ready:"Камераға қараңыз", choose:"Таңдаңыз:", notme:"Бұл мен емес",
+  kk:{came:"Келдім", left:"Кеттім", regEmp:"Қызметкерді тіркеу", cancel:"Болдырмау", loading:"Дайындалуда… (бірінші рет бір минутқа дейін)", ready:"Камераға қараңыз", choose:"Таңдаңыз:", notme:"Бұл мен емес", shDay:"Күндізгі ауысым 09:00–21:00", shNight:"Түнгі ауысым 21:00–09:00",
       readyAdmin:"Қызметкер планшет алдына тұрады — батырманы басыңыз", look:"Камераға қараңыз", lookSub:"Бетіңізді шеңбер ішінде ұстаңыз", closer:"Жақынырақ келіңіз", camErr:"Камераға рұқсат жоқ",
       camHint:"Баптауларда осы сайтқа камераға рұқсат беріп, бетті жаңартыңыз", notFound:"Бет танылмады", notFoundSub:"Қайталап көріңіз немесе әкімшіге хабарласыңыз",
       inok:"келді", outok:"кетті", late:"Кешігу", min:"мин", noFaces:"Қызметкерлер әлі тіркелмеген", act:"Планшетті іске қосу", actSub:"«Персонал» бөліміндегі сілтемені ашыңыз немесе сайт құпиясөзін енгізіңіз",
@@ -206,11 +206,12 @@ $("#bReg").onclick = () => { if (!READY) return; let lastPt = ""; try { lastPt =
   show("form");
   $("#fbox").innerHTML = `<h2>➕ ${t("newEmp")}</h2><input id="rName" type="text" placeholder="${t("yourName")}" autocomplete="off">
     <select id="rRole">${ROLES.ru.map((r, i) => `<option value="${r}">${ROLES[L][i]}</option>`).join("")}</select>
+    <select id="rShift"><option value="day">☀️ ${t("shDay")}</option><option value="night">🌙 ${t("shNight")}</option></select>
     <select id="rPoint">${POINTS.map(p => `<option ${p === lastPt ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
     <button class="go" id="rGo">📷 ${t("next")}</button><button class="cancel" id="rCancel">${t("cancel")}</button>`;
   setTimeout(() => $("#rName").focus(), 100);
   $("#rCancel").onclick = () => show("home");
-  const go = () => { const me = {name: $("#rName").value.trim(), role: $("#rRole").value, point: $("#rPoint").value};
+  const go = () => { const me = {name: $("#rName").value.trim(), role: $("#rRole").value, shift: $("#rShift").value, point: $("#rPoint").value};
     if (me.name.length < 2) return $("#rName").focus(); try { localStorage.setItem("fh_kpoint", me.point); } catch {} capture(me); };
   $("#rGo").onclick = go; $("#rName").onkeydown = e => { if (e.key === "Enter") go(); };
 };

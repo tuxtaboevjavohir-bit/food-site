@@ -200,6 +200,7 @@
   .mgroup>summary .mt{margin-left:auto;color:#67e8f9;font-weight:700}
   .mgroup .md{padding:0 8px 8px}
   .fctab td,.fctab th{white-space:nowrap}
+  .shsel{background:#03060d;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:6px;font:inherit}
   .kgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:800px){.kgrid{grid-template-columns:1fr}}
   .kcard{display:flex;flex-direction:column;gap:8px;padding:14px 16px}
   .supadd{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
@@ -916,21 +917,26 @@ async function loadStaffTab(){
 }
 const hm = iso => iso ? iso.slice(11, 16) : "—";
 const dm = iso => iso ? iso.slice(8, 10) + "." + iso.slice(5, 7) : "";
+const shiftLbl2 = s => s === "night" ? "🌙 21:00–09:00" : "☀️ 09:00–21:00";
 const phIcon = pid => pid ? ` <a href="/api/photo/${pid}" target="_blank" title="${t("f_photo")}" style="text-decoration:none">📷</a>` : "";
 async function loadAttendance(){
   const box = $("#staffBox"); box.innerHTML = `<small>${t("loading")}</small>`;
   const d = await (await fetch(`/api/attendance?period=${staffPeriod}&point=${encodeURIComponent($("#staffPoint").value)}`)).json();
   const act = STAFF.filter(s => s.active);
-  let html = `<div class="card">${d.visits.length ? `<div class="md" style="overflow-x:auto"><table class="fctab"><tr><th>${t("date")}</th><th>${t("emp")}</th><th>${t("point")}</th><th>${t("came")}</th><th>${t("left")}</th><th>${t("hours")}</th></tr>
-    ${d.visits.map(v => `<tr><td>${dm(v.date)}</td><td><b>${esc(v.name)}</b> <small>${esc(roleName(v.role))}</small></td><td>${esc(v.point)}</td>
-      <td>${v.in ? `<b>${hm(v.in)}</b>${phIcon(v.in_photo)}` : `<span class="down">${t("no_in")}</span>`}</td>
+  let html = `<div class="card">${d.visits.length ? `<div class="md" style="overflow-x:auto"><table class="fctab"><tr><th>${t("date")}</th><th>${t("emp")}</th><th>${t("shift")}</th><th>${t("point")}</th><th>${t("came")}</th><th>${t("left")}</th><th>${t("hours")}</th></tr>
+    ${d.visits.map(v => `<tr><td>${dm(v.date)}</td><td><b>${esc(v.name)}</b> <small>${esc(roleName(v.role))}</small></td><td><small>${shiftLbl2(v.shift)}</small></td><td>${esc(v.point)}</td>
+      <td>${v.in ? `<b>${hm(v.in)}</b>${phIcon(v.in_photo)}${v.late ? ` <span class="down">⏰ ${t("late")} ${v.late} ${t("min")}</span>` : ""}` : `<span class="down">${t("no_in")}</span>`}</td>
       <td>${v.open ? `<span class="up">● ${t("now")}</span>` : v.out ? `<b>${hm(v.out)}</b>${phIcon(v.out_photo)}` : `<span class="down">${t("no_out")}</span>`}</td>
       <td>${v.hours != null ? v.hours.toFixed(1) : "—"}</td></tr>`).join("")}</table></div>` : `<small>${act.length ? t("no_data") : t("fc_empty")}</small>`}</div>`;
   html += `<details class="card"><summary><b>👥 ${t("fc_staff")} (${act.length})</b> <small>${t("fc_staff_hint")}</small></summary>
-    ${act.length ? `<div class="md" style="overflow-x:auto;margin-top:8px"><table><tr><th>${t("emp")}</th><th>${t("role")}</th><th>${t("point")}</th><th>${t("f_face")}</th><th></th></tr>
-    ${act.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(roleName(s.role))}</td><td>${esc(s.point)}</td><td>${s.has_face ? "✅" : `<small>${t("f_none")}</small>`}</td>
+    ${act.length ? `<div class="md" style="overflow-x:auto;margin-top:8px"><table><tr><th>${t("emp")}</th><th>${t("role")}</th><th>${t("shift")}</th><th>${t("point")}</th><th>${t("f_face")}</th><th></th></tr>
+    ${act.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(roleName(s.role))}</td>
+      <td><select class="shsel" data-sh="${s.id}"><option value="day" ${s.shift !== "night" ? "selected" : ""}>${shiftLbl2("day")}</option><option value="night" ${s.shift === "night" ? "selected" : ""}>${shiftLbl2("night")}</option></select></td>
+      <td>${esc(s.point)}</td><td>${s.has_face ? "✅" : `<small>${t("f_none")}</small>`}</td>
       <td class="st-act"><button data-d="${s.id}" title="${t("st_del")}">🗑</button></td></tr>`).join("")}</table></div>` : `<p><small>${t("fc_empty")}</small></p>`}</details>`;
   box.innerHTML = html;
+  document.querySelectorAll(".shsel").forEach(sel => sel.onchange = async () => {
+    const r = await (await fetch(`/api/staff/${sel.dataset.sh}/shift`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({shift: sel.value})})).json(); STAFF = r.staff; loadAttendance(); });
   document.querySelectorAll("#staffBox [data-d]").forEach(b => b.onclick = async () => { const s = STAFF.find(x => x.id == b.dataset.d);
     if (!confirm(t("fc_del_q").replace("{n}", s.name))) return; const r = await (await fetch("/api/staff/" + s.id, {method: "DELETE"})).json(); STAFF = r.staff; loadAttendance(); });
 }

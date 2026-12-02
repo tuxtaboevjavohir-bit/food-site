@@ -95,6 +95,17 @@ def init_db():
         for tbl in ("attendance", "photos", "staff"):
             _run(f"DELETE FROM {tbl}")
         _run("INSERT INTO settings(k, v) VALUES ('staff_reset_face_v1', ?)", (_now(),))
+    # один раз: очистить историю и всех сотрудников, кроме владельца (Жоха)
+    if not _run("SELECT v FROM settings WHERE k = 'staff_reset_v2'", fetch="one"):
+        _run("DELETE FROM attendance")
+        _run("DELETE FROM photos")
+        keep = [r["id"] for r in _run("SELECT id, name FROM staff", fetch="all")
+                if any(x in (r["name"] or "").lower() for x in ("жох", "zhokh", "жавох", "javoh", "jokh"))]
+        if keep:
+            _run("DELETE FROM staff WHERE id NOT IN (" + ",".join("?" * len(keep)) + ")", tuple(keep))
+        else:
+            _run("DELETE FROM staff")
+        _run("INSERT INTO settings(k, v) VALUES ('staff_reset_v2', ?)", (_now(),))
     if _run("SELECT COUNT(*) AS n FROM suppliers", fetch="one")["n"] == 0:
         _run("INSERT INTO suppliers(name, active, sort, created) VALUES (?, 1, ?, ?)",
              [(n, i, _now()) for i, n in enumerate(DEFAULT_SUPPLIERS)], many=True)
@@ -462,14 +473,18 @@ def staff_set_face(sid: int, descriptors: list):
     _run("UPDATE staff SET face = ? WHERE id = ?", (json.dumps(clean), sid))
 
 
-def staff_register_face(name: str, role: str, point: str, descriptors: list) -> dict:
+def staff_set_shift(sid: int, shift: str):
+    _run("UPDATE staff SET shift = ? WHERE id = ?", ("night" if shift == "night" else "day", sid))
+
+
+def staff_register_face(name: str, role: str, point: str, descriptors: list, shift: str = "day") -> dict:
     """Новый сотрудник регистрируется сам на планшете: имя + лицо (PIN создаётся автоматически)."""
     name = (name or "").strip()
     if len(name) < 2:
         raise ValueError("Впишите имя")
     pin = _new_pin()
-    _run("INSERT INTO staff(name, role, point, shift, pin, phone, active, created) VALUES (?, ?, ?, 'day', ?, '', 1, ?)",
-         (name[:60], (role or "")[:40], (point or "")[:60], pin, _now()))
+    _run("INSERT INTO staff(name, role, point, shift, pin, phone, active, created) VALUES (?, ?, ?, ?, ?, '', 1, ?)",
+         (name[:60], (role or "")[:40], (point or "")[:60], "night" if shift == "night" else "day", pin, _now()))
     st = _run("SELECT * FROM staff WHERE pin = ?", (pin,), fetch="one")
     try:
         staff_set_face(st["id"], descriptors)
