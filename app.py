@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-02.5"
+APP_VERSION = "2026-12-02.6"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------

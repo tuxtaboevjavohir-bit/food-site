@@ -2,268 +2,228 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Food house — отметка по лицу</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Food house — фейс-контроль</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#03060d">
+<meta name="theme-color" content="#f4f6fa">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="modulepreload" href="/face/face-api.esm.js">
 <style>
-  :root{--bg:#03060d;--panel:rgba(12,22,40,.86);--line:#1b2b48;--txt:#e6f1ff;--mute:#7f93b3;--acc:#22d3ee;--acc2:#a855f7;--ok:#34d399;--bad:#f87171}
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,sans-serif;overflow:hidden}
-  header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(#03060dee,#03060d00)}
-  header img{width:34px;height:34px;border-radius:50%}
-  header b{font-size:17px}header small{color:var(--mute)}
-  .hbtns{margin-left:auto;display:flex;gap:8px}
-  .hbtns button,.lang button{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:8px 12px;font-weight:700;font-size:14px}
-  .lang{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.lang button{border:0;border-radius:0;color:var(--mute)}.lang button.on{background:#a5f3fc;color:#020617}
-  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-  video,#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-  #ring{position:absolute;width:min(62vw,62vh);height:min(78vw,78vh);border-radius:50%;border:4px dashed #22d3ee88;box-shadow:0 0 0 200vmax #03060d77;pointer-events:none;transition:border-color .2s}
-  #ring.ok{border:5px solid var(--ok);box-shadow:0 0 0 200vmax #03060d99,0 0 40px var(--ok)}
-  #ring.bad{border-color:#f59e0b}
-  #status{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:18px 16px 26px;text-align:center;background:linear-gradient(#03060d00,#03060df2 40%)}
-  #status .big{font-size:26px;font-weight:800}
-  #status .sub{color:var(--mute);margin-top:6px;font-size:15px}
-  .card{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:#03060de6;padding:16px}
-  .box{width:min(560px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;text-align:center;box-shadow:0 0 50px #22d3ee22}
-  .box h2{margin:6px 0 4px;font-size:30px}.box p{color:var(--mute);margin:6px 0}
-  .box img.snap{width:150px;height:150px;object-fit:cover;border-radius:50%;border:4px solid var(--acc);transform:scaleX(-1)}
-  .btn{display:block;width:100%;margin-top:12px;padding:20px;border-radius:16px;border:0;font-size:22px;font-weight:800;color:#020617;background:linear-gradient(135deg,var(--acc),var(--acc2))}
-  .btn.out{background:linear-gradient(135deg,#f472b6,#f97316)}
-  .btn.ghost{background:none;border:1px solid var(--line);color:var(--mute);font-size:17px;padding:14px}
-  .btn.sug{outline:4px solid #fff;outline-offset:3px}
-  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .count{font-size:14px;color:var(--mute);margin-top:8px}
-  .ok{color:var(--ok)}.bad{color:var(--bad)}
-  .dots{display:flex;gap:14px;justify-content:center;margin:12px 0}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--acc)}.dots i.f{background:var(--acc)}
-  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
-  .pad button{height:64px;border-radius:16px;border:1px solid var(--line);background:#0b1628;color:var(--txt);font-size:26px;font-weight:600}
-  select.pw{appearance:none}
-  input.pw,select.pw{width:100%;padding:16px;border-radius:14px;border:1px solid var(--line);background:#03060d;color:var(--txt);font-size:20px;text-align:center;margin-top:10px}
-  .bar{height:10px;border-radius:6px;background:#0e2440;overflow:hidden;margin-top:14px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .3s}
+  :root{--bg:#f4f6fa;--card:#fff;--txt:#111827;--mute:#6b7280;--line:#e5e7eb;--in:#16a34a;--in2:#22c55e;--out:#ea580c;--out2:#f97316;--blue:#2563eb}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  .top{display:flex;align-items:center;gap:12px;padding:18px 24px}
+  .top img{width:44px;height:44px;border-radius:50%}
+  .top b{font-size:20px}
+  .lang{margin-left:auto;display:flex;background:#e5e7eb;border-radius:12px;padding:3px}
+  .lang button{border:0;background:none;padding:8px 14px;border-radius:9px;font-weight:700;color:var(--mute);font-size:15px}
+  .lang button.on{background:#fff;color:var(--txt);box-shadow:0 1px 3px #0002}
+  .home{height:calc(100% - 80px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:0 24px 40px}
+  .clock{font-size:clamp(64px,13vw,120px);font-weight:800;letter-spacing:-2px;line-height:1;font-variant-numeric:tabular-nums}
+  .date{color:var(--mute);font-size:20px;margin-top:-14px}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:22px;width:min(900px,100%)}
+  .big{border:0;border-radius:28px;padding:clamp(34px,7vh,64px) 10px;font-size:clamp(28px,4.5vw,42px);font-weight:800;color:#fff;
+    box-shadow:0 10px 30px -10px currentColor;transition:transform .08s}
+  .big:active{transform:scale(.97)}
+  .big span{display:block;font-size:clamp(46px,7vw,70px);margin-bottom:8px}
+  .big.in{background:linear-gradient(160deg,var(--in2),var(--in));color:#fff;box-shadow:0 14px 34px -14px #16a34a}
+  .big.out{background:linear-gradient(160deg,var(--out2),var(--out));box-shadow:0 14px 34px -14px #ea580c}
+  .big:disabled{opacity:.45}
+  .hint{color:var(--mute);font-size:16px;text-align:center;min-height:22px}
+  .reg{border:2px solid var(--blue);background:#fff;color:var(--blue);border-radius:22px;padding:28px 40px;font-size:30px;font-weight:800;width:min(640px,100%)}
+  /* экран проверки */
+  .scan{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px}
+  .cam{position:relative;width:min(70vw,52vh);aspect-ratio:1;border-radius:50%;overflow:hidden;background:#ddd;box-shadow:0 0 0 8px #fff,0 0 0 12px var(--ring,#2563eb55)}
+  .cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .scan h2{margin:0;font-size:32px;text-align:center}.scan p{margin:0;color:var(--mute);font-size:19px;text-align:center}
+  .cancel{border:0;background:#e5e7eb;color:var(--txt);border-radius:14px;padding:14px 30px;font-size:18px;font-weight:700}
+  .res{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:#fff}
+  .res.ok{background:var(--in)}.res.okout{background:var(--out)}.res.err{background:#dc2626}
+  .res .ic{font-size:96px;line-height:1}.res h1{margin:0;font-size:clamp(34px,6vw,54px)}.res p{margin:0;font-size:clamp(22px,3.5vw,30px);opacity:.95}
+  .form{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+  .fbox{width:min(560px,100%);background:#fff;border-radius:24px;padding:26px;box-shadow:0 10px 40px #0001;display:flex;flex-direction:column;gap:12px}
+  .fbox h2{margin:0 0 4px;font-size:28px}
+  .fbox input,.fbox select{width:100%;padding:16px;border-radius:14px;border:1.5px solid var(--line);font-size:20px;background:#fff;color:var(--txt);-webkit-user-select:text;user-select:text;appearance:none}
+  .fbox input:focus,.fbox select:focus{outline:none;border-color:var(--blue)}
+  .go{border:0;border-radius:16px;padding:18px;font-size:22px;font-weight:800;color:#fff;background:var(--blue)}
+  .bar{height:12px;border-radius:8px;background:#e5e7eb;overflow:hidden;width:min(420px,80vw)}.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .25s}
+  .pw{width:min(460px,100%)}
   [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header><img src="/logo.png" alt=""><div><b>Food house</b><br><small id="hdr">Face ID</small></div>
-  <div class="hbtns"><button id="regBtn" hidden>➕ <span data-t="reg">Регистрация</span></button><div class="lang"><button data-l="ru">РУС</button><button data-l="kk">ҚАЗ</button></div></div></header>
-<div id="stage"><video id="vid" autoplay muted playsinline></video><canvas id="ov"></canvas><div id="ring"></div></div>
-<div id="status"><div class="big" id="st1">…</div><div class="sub" id="st2"></div>
-  <button class="btn" id="regBig" hidden style="max-width:520px;margin:14px auto 0">➕ <span data-t="regEmp">Зарегистрировать сотрудника</span></button></div>
-<div class="card" id="card" hidden><div class="box" id="cbox"></div></div>
+<div class="top"><img src="/logo.png" alt=""><b>Food house</b><div class="lang"><button data-l="ru">РУС</button><button data-l="kk">ҚАЗ</button></div></div>
+<div class="home" id="home">
+  <div class="clock" id="clock">--:--</div><div class="date" id="date"></div>
+  <div class="btns" id="kitchenBtns" hidden>
+    <button class="big in" id="bIn" disabled><span>👋</span><b data-t="came">Пришёл</b></button>
+    <button class="big out" id="bOut" disabled><span>🏁</span><b data-t="left">Ушёл</b></button>
+  </div>
+  <button class="reg" id="bReg" hidden disabled>➕ <span data-t="regEmp">Зарегистрировать сотрудника</span></button>
+  <div class="hint" id="hint"></div>
+</div>
+<div class="scan" id="scan" hidden><div class="cam" id="camBox"><video id="vid" autoplay muted playsinline></video></div>
+  <h2 id="scanT"></h2><p id="scanS"></p><div class="bar" id="bar" hidden><i id="pb"></i></div><button class="cancel" id="bCancel" data-t="cancel">Отмена</button></div>
+<div class="res" id="res" hidden></div>
+<div class="form" id="form" hidden><div class="fbox" id="fbox"></div></div>
 <script type="module">
-import * as faceapi from "/face/face-api.esm.js";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const T = {
-  ru:{reg:"Регистрация", loading:"Загружаю распознавание лиц…", once:"первый раз ~8 МБ, потом быстро", cam:"Включаю камеру…", camErr:"Нет доступа к камере",
-      camHint:"Разрешите камеру в настройках браузера и обновите страницу", look:"Посмотрите в камеру", lookSub:"Встаньте прямо перед планшетом",
-      closer:"Подойдите ближе", unknown:"Лицо не узнано", unknownSub:"Новых сотрудников регистрирует администратор",
-      noFaces:"Пока никто не зарегистрирован", noFacesSub:"Сотрудников регистрирует администратор по админ-ссылке",
-      came:"✅ Пришёл", left:"🏁 Ушёл", notme:"Это не я", auto:"Отмечу автоматически через", sec:"сек",
-      inok:"Приход отмечен", outok:"Уход отмечен", late:"Опоздание", min:"мин", hello:"Здравствуйте", bye:"До свидания",
-      act:"Активация планшета", actSub:"Введите пароль сайта Food house (один раз на этом планшете)", password:"Пароль", activate:"Активировать", wrongPw:"Неверный пароль",
-      enterPin:"Введите свой PIN", wrongPin:"Неверный PIN", cancel:"Отмена", regHi:"смотрите в камеру", regSub:"Медленно поверните голову чуть влево и вправо",
-      regOk:"Лицо сохранено!", regOkSub:"Теперь просто подходите к планшету — отметка будет по лицу", regFail:"Не получилось увидеть лицо — встаньте ближе к свету и попробуйте снова",
-      already:"Вы уже зарегистрированы", pinLink:"Отметка по PIN", modeAdmin:"Режим администратора", modeKitchen:"Фейс-контроль", adminHi:"Регистрация сотрудников", adminSub:"Человек встаёт перед камерой — нажмите кнопку ниже", regEmp:"Зарегистрировать сотрудника", outHint:"Уходите со смены? Нажмите «Ушёл»", newEmp:"Новый сотрудник", yourName:"Имя и фамилия", next:"Дальше — смотреть в камеру"},
-  kk:{reg:"Тіркеу", loading:"Бет-әлпетті тану жүктелуде…", once:"бірінші рет ~8 МБ, кейін жылдам", cam:"Камера қосылуда…", camErr:"Камераға рұқсат жоқ",
-      camHint:"Браузер баптауларында камераға рұқсат беріп, бетті жаңартыңыз", look:"Камераға қараңыз", lookSub:"Планшеттің дәл алдына тұрыңыз",
-      closer:"Жақынырақ келіңіз", unknown:"Бет танылмады", unknownSub:"Жаңа қызметкерлерді әкімші тіркейді",
-      noFaces:"Әзірге ешкім тіркелмеген", noFacesSub:"Қызметкерлерді әкімші әкімші-сілтеме арқылы тіркейді",
-      came:"✅ Келдім", left:"🏁 Кеттім", notme:"Бұл мен емес", auto:"Автоматты түрде белгілеймін", sec:"сек",
-      inok:"Келу белгіленді", outok:"Кету белгіленді", late:"Кешігу", min:"мин", hello:"Сәлеметсіз бе", bye:"Сау болыңыз",
-      act:"Планшетті іске қосу", actSub:"Food house сайтының құпиясөзін енгізіңіз (осы планшетте бір рет)", password:"Құпиясөз", activate:"Іске қосу", wrongPw:"Құпиясөз қате",
-      enterPin:"PIN-кодыңызды енгізіңіз", wrongPin:"PIN қате", cancel:"Болдырмау", regHi:"камераға қараңыз", regSub:"Басыңызды баяу сәл солға және оңға бұрыңыз",
-      regOk:"Бет сақталды!", regOkSub:"Енді планшетке жай ғана келіңіз — белгі бет арқылы қойылады", regFail:"Бетті көру мүмкін болмады — жарыққа жақын тұрып, қайталаңыз",
-      already:"Сіз тіркелгенсіз", pinLink:"PIN арқылы белгі", modeAdmin:"Әкімші режимі", modeKitchen:"Бет бақылау", adminHi:"Қызметкерлерді тіркеу", adminSub:"Адам камераның алдына тұрады — төмендегі батырманы басыңыз", regEmp:"Қызметкерді тіркеу", outHint:"Ауысымнан кетесіз бе? «Кеттім» басыңыз", newEmp:"Жаңа қызметкер", yourName:"Аты-жөні", next:"Әрі қарай — камераға қарау"}};
+  ru:{came:"Пришёл", left:"Ушёл", regEmp:"Зарегистрировать сотрудника", cancel:"Отмена", loading:"Подготовка… (первый раз до минуты)", ready:"Нажмите кнопку и посмотрите в камеру",
+      readyAdmin:"Сотрудник встаёт перед планшетом — нажмите кнопку", look:"Посмотрите в камеру", lookSub:"Держите лицо в круге", closer:"Подойдите ближе", camErr:"Нет доступа к камере",
+      camHint:"Разрешите камеру для этого сайта в настройках и обновите страницу", notFound:"Лицо не узнано", notFoundSub:"Попробуйте ещё раз или обратитесь к администратору",
+      inok:"пришёл", outok:"ушёл", late:"Опоздание", min:"мин", noFaces:"Сотрудники ещё не зарегистрированы", act:"Активация планшета", actSub:"Откройте ссылку из раздела «Персонал» или введите пароль сайта",
+      password:"Пароль", activate:"Активировать", wrongPw:"Неверный пароль", newEmp:"Новый сотрудник", yourName:"Имя и фамилия", next:"Дальше", regLook:"смотрите в камеру",
+      regSub:"Чуть поверните голову влево и вправо", regOk:"Сотрудник зарегистрирован", regFail:"Лицо не видно — встаньте ближе к свету", already:"Уже зарегистрирован", err:"Ошибка"},
+  kk:{came:"Келдім", left:"Кеттім", regEmp:"Қызметкерді тіркеу", cancel:"Болдырмау", loading:"Дайындалуда… (бірінші рет бір минутқа дейін)", ready:"Батырманы басып, камераға қараңыз",
+      readyAdmin:"Қызметкер планшет алдына тұрады — батырманы басыңыз", look:"Камераға қараңыз", lookSub:"Бетіңізді шеңбер ішінде ұстаңыз", closer:"Жақынырақ келіңіз", camErr:"Камераға рұқсат жоқ",
+      camHint:"Баптауларда осы сайтқа камераға рұқсат беріп, бетті жаңартыңыз", notFound:"Бет танылмады", notFoundSub:"Қайталап көріңіз немесе әкімшіге хабарласыңыз",
+      inok:"келді", outok:"кетті", late:"Кешігу", min:"мин", noFaces:"Қызметкерлер әлі тіркелмеген", act:"Планшетті іске қосу", actSub:"«Персонал» бөліміндегі сілтемені ашыңыз немесе сайт құпиясөзін енгізіңіз",
+      password:"Құпиясөз", activate:"Іске қосу", wrongPw:"Құпиясөз қате", newEmp:"Жаңа қызметкер", yourName:"Аты-жөні", next:"Әрі қарай", regLook:"камераға қараңыз",
+      regSub:"Басыңызды сәл солға және оңға бұрыңыз", regOk:"Қызметкер тіркелді", regFail:"Бет көрінбейді — жарыққа жақын тұрыңыз", already:"Тіркелген", err:"Қате"}};
 let L = "ru"; try { L = localStorage.getItem("fh_lang") === "kk" ? "kk" : "ru"; } catch {}
 const t = k => T[L][k] || T.ru[k];
-const applyLang = () => { try { applyMode(); } catch {} document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t)); document.querySelectorAll("[data-l]").forEach(b => b.classList.toggle("on", b.dataset.l === L)); };
+let READY = false, hintKey = "loading";
+const hint = (k, raw) => { hintKey = k; $("#hint").textContent = raw ?? t(k); };
+function applyLang(){ document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t)); document.querySelectorAll("[data-l]").forEach(b => b.classList.toggle("on", b.dataset.l === L)); if (hintKey) hint(hintKey); tick(); }
 document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { L = b.dataset.l; try { localStorage.setItem("fh_lang", L); } catch {} applyLang(); });
+function tick(){ const d = new Date(); $("#clock").textContent = d.toLocaleTimeString("ru-RU", {hour: "2-digit", minute: "2-digit"});
+  $("#date").textContent = d.toLocaleDateString(L === "kk" ? "kk-KZ" : "ru-RU", {weekday: "long", day: "numeric", month: "long"}); }
+setInterval(tick, 5000);
+
+// ---------- ключ и режим (кухня / админ) из ссылки «Персонала» ----------
+let TOKEN = "", KMODE = "kitchen";
+try { TOKEN = localStorage.getItem("fh_kiosk") || ""; KMODE = localStorage.getItem("fh_kmode") === "admin" ? "admin" : "kitchen"; } catch {}
+{ const m = location.hash.match(/k=([a-z0-9-]+)/i), md = location.hash.match(/m=(admin|kitchen)/);
+  if (m) { TOKEN = m[1]; KMODE = md ? md[1] : "kitchen"; try { localStorage.setItem("fh_kiosk", TOKEN); localStorage.setItem("fh_kmode", KMODE); } catch {} history.replaceState(null, "", location.pathname); } }
+$("#kitchenBtns").hidden = KMODE === "admin"; $("#bReg").hidden = KMODE !== "admin";
 applyLang();
 
-let TOKEN = ""; try { TOKEN = localStorage.getItem("fh_kiosk") || ""; } catch {}
-let KMODE = "kitchen"; try { KMODE = localStorage.getItem("fh_kmode") === "admin" ? "admin" : "kitchen"; } catch {}
-{ const m = location.hash.match(/k=([a-z0-9-]+)/i), md = location.hash.match(/m=(admin|kitchen)/);   // ссылка из «Персонала»
-  if (m) { TOKEN = m[1]; KMODE = md ? md[1] : "kitchen"; try { localStorage.setItem("fh_kiosk", TOKEN); localStorage.setItem("fh_kmode", KMODE); } catch {}
-    history.replaceState(null, "", location.pathname); } }
-const homeMode = () => KMODE === "admin" ? "admin" : "scan";
-function applyMode(){
-  $("#regBtn").hidden = KMODE !== "admin"; $("#regBig").hidden = KMODE !== "admin";
-  $("#hdr").textContent = KMODE === "admin" ? t("modeAdmin") : t("modeKitchen");
-  if (MODE === "admin") status(t("adminHi"), t("adminSub"));
-}
-const MATCH = 0.5, MARGIN = 0.05, MIN_FACE = 0.18;      // строгость распознавания
-let FACES = [], MODE = "boot", streak = {id: null, n: 0}, unknownN = 0, cooldown = {}, busy = false;
-const status = (a, b = "") => { $("#st1").textContent = a; $("#st2").textContent = b; };
-async function api(url, body, method){
-  const r = await fetch(url, {method: method || (body ? "POST" : "GET"), headers: {"Content-Type": "application/json", "X-Kiosk": TOKEN}, body: body ? JSON.stringify(body) : undefined});
+async function api(url, body){
+  const r = await fetch(url, {method: body ? "POST" : "GET", headers: {"Content-Type": "application/json", "X-Kiosk": TOKEN}, body: body ? JSON.stringify(body) : undefined});
   const d = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(d.detail || r.status); e.code = r.status; throw e; } return d;
 }
-const card = html => { $("#cbox").innerHTML = html; $("#card").hidden = false; };
-const hideCard = () => { $("#card").hidden = true; };
-
-// ---------- активация планшета ----------
+const show = id => ["home", "scan", "res", "form"].forEach(x => $("#" + x).hidden = x !== id);
 function activate(){
-  return new Promise(res => {
-    card(`<h2>🔐 ${t("act")}</h2><p>${t("actSub")}</p><input class="pw" id="pw" type="password" placeholder="${t("password")}" autocomplete="current-password">
-      <div id="pwErr" class="bad" style="margin-top:8px"></div><button class="btn" id="pwGo">${t("activate")}</button>`);
+  return new Promise(res => { show("form");
+    $("#fbox").innerHTML = `<h2>🔐 ${t("act")}</h2><p style="margin:0;color:var(--mute)">${t("actSub")}</p><input id="pw" type="password" placeholder="${t("password")}">
+      <div id="pwErr" style="color:#dc2626"></div><button class="go" id="pwGo">${t("activate")}</button>`;
     const go = async () => { try { const r = await api("/face/api/activate", {password: $("#pw").value}); TOKEN = r.token; KMODE = "admin";
-      try { localStorage.setItem("fh_kiosk", TOKEN); localStorage.setItem("fh_kmode", "admin"); } catch {} applyMode(); hideCard(); res(); }
-      catch { $("#pwErr").textContent = t("wrongPw"); } };
-    $("#pwGo").onclick = go; $("#pw").onkeydown = e => { if (e.key === "Enter") go(); }; setTimeout(() => $("#pw").focus(), 100);
-  });
+        try { localStorage.setItem("fh_kiosk", TOKEN); localStorage.setItem("fh_kmode", "admin"); } catch {}
+        $("#kitchenBtns").hidden = true; $("#bReg").hidden = false; show("home"); res(); } catch { $("#pwErr").textContent = t("wrongPw"); } };
+    $("#pwGo").onclick = go; $("#pw").onkeydown = e => { if (e.key === "Enter") go(); }; });
 }
+let FACES = [], POINTS = [];
 async function loadFaces(){
   try { const r = await api("/face/api/faces"); FACES = r.faces; POINTS = r.points || []; }
   catch (e) { if (e.code === 401) { await activate(); return loadFaces(); } throw e; }
 }
 
-// ---------- камера и модели ----------
-const vid = $("#vid"), ov = $("#ov");
-async function startCam(){
-  status(t("cam"));
-  const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: "user", width: {ideal: 640}, height: {ideal: 480}}, audio: false});
-  vid.srcObject = s; await vid.play();
+// ---------- распознавание (грузится в фоне, кнопки видны сразу) ----------
+let faceapi = null, stream = null;
+const vid = $("#vid");
+const MATCH = 0.5, MARGIN = 0.05, MIN_FACE = 0.2;
+async function loadModels(){
+  faceapi = await import("/face/face-api.esm.js");
+  try { await faceapi.tf.setBackend("webgl"); } catch { await faceapi.tf.setBackend("cpu"); }
+  await faceapi.tf.ready();
+  await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri("/face"), faceapi.nets.faceLandmark68TinyNet.loadFromUri("/face"), faceapi.nets.faceRecognitionNet.loadFromUri("/face")]);
 }
-const opts = new faceapi.TinyFaceDetectorOptions({inputSize: 320, scoreThreshold: 0.5});
-async function detect(){ return faceapi.detectSingleFace(vid, opts).withFaceLandmarks(true).withFaceDescriptor(); }
-function drawBox(det, color){
-  const dims = faceapi.matchDimensions(ov, {width: vid.videoWidth, height: vid.videoHeight}); const ctx = ov.getContext("2d"); ctx.clearRect(0, 0, ov.width, ov.height);
-  if (!det) return; const b = det.detection.box; ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.strokeRect(b.x, b.y, b.width, b.height);
+async function camOn(){
+  if (stream && stream.active) return;
+  stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "user", width: {ideal: 640}, height: {ideal: 480}}, audio: false});
+  vid.srcObject = stream; await vid.play();
 }
+const opts = () => new faceapi.TinyFaceDetectorOptions({inputSize: 320, scoreThreshold: 0.5});
+const detect = async () => await faceapi.detectSingleFace(vid, opts()).withFaceLandmarks(true).withFaceDescriptor();
 function best(desc){
   let top = null, second = Infinity;
   for (const f of FACES) { let d = Infinity; for (const x of f.desc) d = Math.min(d, faceapi.euclideanDistance(desc, x));
     if (!top || d < top.d) { if (top) second = Math.min(second, top.d); top = {f, d}; } else second = Math.min(second, d); }
   return top && top.d < MATCH && second - top.d > MARGIN ? top : null;
 }
-function snapshot(){
-  const c = document.createElement("canvas"), w = 320, h = Math.round(320 * vid.videoHeight / vid.videoWidth) || 240;
-  c.width = w; c.height = h; c.getContext("2d").drawImage(vid, 0, 0, w, h); return c.toDataURL("image/jpeg", 0.7);
+function snapshot(){ const c = document.createElement("canvas"), w = 320, h = Math.round(320 * vid.videoHeight / vid.videoWidth) || 240;
+  c.width = w; c.height = h; c.getContext("2d").drawImage(vid, 0, 0, w, h); return c.toDataURL("image/jpeg", 0.7); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let cancelled = false;
+$("#bCancel").onclick = () => { cancelled = true; };
+const ring = c => $("#camBox").style.setProperty("--ring", c);
+function result(cls, icon, title, sub, ms = 3000){
+  show("res"); $("#res").className = "res " + cls; $("#res").innerHTML = `<div class="ic">${icon}</div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ""}`;
+  setTimeout(() => show("home"), ms);
 }
 
-// ---------- сканирование ----------
-async function loop(){
-  if (MODE === "scan" && !busy && vid.readyState >= 2) {
-    busy = true;
-    try {
-      const det = await detect();
-      if (!det) { drawBox(null); $("#ring").className = ""; streak = {id: null, n: 0}; unknownN = 0;
-        FACES.length ? status(t("look"), t("lookSub")) : status(t("noFaces"), t("noFacesSub")); }
-      else if (det.detection.box.width < vid.videoWidth * MIN_FACE) { drawBox(det, "#f59e0b"); $("#ring").className = "bad"; status(t("closer")); }
-      else {
-        const m = best(det.descriptor);
-        if (m && !(cooldown[m.f.id] > Date.now())) {
-          drawBox(det, "#34d399"); $("#ring").className = "ok"; unknownN = 0;
-          streak = streak.id === m.f.id ? {id: m.f.id, n: streak.n + 1} : {id: m.f.id, n: 1};
-          status(m.f.name, "…");
-          if (streak.n >= 2) { streak = {id: null, n: 0}; recognized(m.f, m.d); }
-        } else if (!m) {
-          drawBox(det, "#f87171"); $("#ring").className = "bad"; streak = {id: null, n: 0};
-          if (++unknownN >= 3) status(t("unknown"), FACES.length ? t("unknownSub") : t("noFacesSub"));
-        }
-      }
-    } catch (e) { console.log(e); }
-    busy = false;
+// ---------- кухня: нажал кнопку → проверка лица → запись ----------
+async function verify(kind){
+  if (!READY) return;
+  if (!FACES.length) return result("err", "⚠️", t("noFaces"), "", 3000);
+  cancelled = false; show("scan"); $("#bar").hidden = true; ring("#2563eb55");
+  $("#scanT").textContent = t("look"); $("#scanS").textContent = t("lookSub");
+  try { await camOn(); } catch { return result("err", "📷", t("camErr"), t("camHint"), 5000); }
+  const until = Date.now() + 8000; let hit = null, streak = null, n = 0;
+  while (!cancelled && Date.now() < until) {
+    const det = await detect().catch(() => null);
+    if (det && det.detection.box.width < vid.videoWidth * MIN_FACE) { $("#scanS").textContent = t("closer"); ring("#f59e0b"); }
+    else if (det) { const m = best(det.descriptor);
+      if (m) { ring("#16a34a"); n = streak === m.f.id ? n + 1 : 1; streak = m.f.id; if (n >= 2) { hit = m.f; break; } }
+      else { ring("#dc2626"); streak = null; n = 0; } }
+    await sleep(120);
   }
-  setTimeout(loop, 300);
-}
-
-// ---------- узнали: подтверждение ----------
-let cdTimer = null;
-async function recognized(f){
-  MODE = "confirm"; const photo = snapshot();
-  let next = "in"; try { next = (await api("/face/api/next?staff_id=" + f.id)).kind; } catch {}
-  if (MODE !== "confirm") return;                    // пока ждали — нажали «Регистрация»
-  // приход — автоматически через 5 сек; уход — только кнопкой (повар ходит мимо планшета весь день)
-  const auto = next === "in"; let left = auto ? 5 : 10;
-  const draw = () => card(`<img class="snap" src="${photo}" alt=""><h2>${esc(f.name)}</h2><p>${esc(f.role || "")}${f.point ? " · " + esc(f.point) : ""}</p>
-    <div class="two"><button class="btn ${next === "in" ? "sug" : ""}" id="bIn">${t("came")}</button><button class="btn out ${next === "out" ? "sug" : ""}" id="bOut">${t("left")}</button></div>
-    <div class="count">${auto ? `${t("auto")} ${left} ${t("sec")}: <b>${t("came")}</b>` : `${t("outHint")} · ${left} ${t("sec")}`}</div>
-    <button class="btn ghost" id="bNo">${t("notme")}</button>`);
-  const bind = () => { $("#bIn").onclick = () => mark(f, "in", photo); $("#bOut").onclick = () => mark(f, "out", photo);
-    $("#bNo").onclick = () => { clearInterval(cdTimer); cooldown[f.id] = Date.now() + 4000; hideCard(); MODE = "scan"; }; };
-  draw(); bind();
-  clearInterval(cdTimer);
-  cdTimer = setInterval(() => { if (MODE !== "confirm") return clearInterval(cdTimer); left--;
-    if (left <= 0) { clearInterval(cdTimer); if (auto) mark(f, next, photo); else { cooldown[f.id] = Date.now() + 10 * 60000; hideCard(); MODE = "scan"; } } else { draw(); bind(); } }, 1000);
-}
-async function mark(f, kind, photo){
-  clearInterval(cdTimer);
-  if (MODE !== "confirm") return;
-  MODE = "done";
+  if (cancelled) return show("home");
+  if (!hit) return result("err", "🙁", t("notFound"), t("notFoundSub"), 3500);
   try {
-    const r = await api("/face/api/checkin", {staff_id: f.id, kind, photo});
-    const tm = r.ts.slice(11, 16);
-    card(`<div style="font-size:64px">${kind === "in" ? "👋" : "🏁"}</div><h2>${kind === "in" ? t("hello") : t("bye")}, ${esc(f.name)}!</h2>
-      <p style="font-size:22px" class="ok">${kind === "in" ? t("inok") : t("outok")}: <b>${tm}</b></p>
-      ${r.late ? `<p class="bad" style="font-size:20px">${t("late")}: ${r.late} ${t("min")}</p>` : ""}`);
-  } catch (e) { card(`<h2 class="bad">⚠️</h2><p style="font-size:20px">${esc(e.message)}</p>`); }
-  cooldown[f.id] = Date.now() + (kind === "in" ? 20 : 5) * 60000;   // после прихода 20 мин не беспокоим
-  setTimeout(() => { if (MODE === "done") { hideCard(); MODE = "scan"; } }, 3500);
+    const r = await api("/face/api/checkin", {staff_id: hit.id, kind, photo: snapshot()});
+    result(kind === "in" ? "ok" : "okout", kind === "in" ? "✅" : "👋", hit.name, `${kind === "in" ? t("inok") : t("outok")} · <b>${r.ts.slice(11, 16)}</b>${r.late ? `<br>${t("late")}: ${r.late} ${t("min")}` : ""}`, 3500);
+  } catch (e) { result("err", "⚠️", hit.name, esc(e.message), 3500); }
 }
+$("#bIn").onclick = () => verify("in");
+$("#bOut").onclick = () => verify("out");
 
-// ---------- регистрация нового сотрудника: имя + лицо ----------
+// ---------- админ: регистрация сотрудника ----------
 const ROLES = {ru: ["Повар", "Кассир", "Курьер", "Оператор", "Администратор", "Другое"], kk: ["Аспаз", "Кассир", "Курьер", "Оператор", "Әкімші", "Басқа"]};
-let POINTS = [];
-$("#regBig") && ($("#regBig").onclick = () => $("#regBtn").click());
-$("#regBtn").onclick = () => { if (KMODE !== "admin" || MODE === "boot" || MODE === "reg" || MODE === "done") return; MODE = "reg"; clearInterval(cdTimer); regForm(); };
-function regForm(err){
-  let lastPt = ""; try { lastPt = localStorage.getItem("fh_kpoint") || ""; } catch {}
-  card(`<h2>➕ ${t("newEmp")}</h2>
-    <input class="pw" id="rName" type="text" placeholder="${t("yourName")}" autocomplete="off" style="text-align:left">
-    <select class="pw" id="rRole" style="text-align:left">${ROLES.ru.map((r, i) => `<option value="${r}">${ROLES[L][i]}</option>`).join("")}</select>
-    <select class="pw" id="rPoint" style="text-align:left">${POINTS.map(p => `<option ${p === lastPt ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
-    ${err ? `<p class="bad">${esc(err)}</p>` : ""}
-    <button class="btn" id="rGo">📷 ${t("next")}</button><button class="btn ghost" id="pCancel">${t("cancel")}</button>`);
-  $("#pCancel").onclick = () => { hideCard(); MODE = homeMode(); applyMode(); };
+$("#bReg").onclick = () => { if (!READY) return; let lastPt = ""; try { lastPt = localStorage.getItem("fh_kpoint") || ""; } catch {}
+  show("form");
+  $("#fbox").innerHTML = `<h2>➕ ${t("newEmp")}</h2><input id="rName" type="text" placeholder="${t("yourName")}" autocomplete="off">
+    <select id="rRole">${ROLES.ru.map((r, i) => `<option value="${r}">${ROLES[L][i]}</option>`).join("")}</select>
+    <select id="rPoint">${POINTS.map(p => `<option ${p === lastPt ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
+    <button class="go" id="rGo">📷 ${t("next")}</button><button class="cancel" id="rCancel">${t("cancel")}</button>`;
   setTimeout(() => $("#rName").focus(), 100);
+  $("#rCancel").onclick = () => show("home");
   const go = () => { const me = {name: $("#rName").value.trim(), role: $("#rRole").value, point: $("#rPoint").value};
-    if (me.name.length < 2) { $("#rName").focus(); return; }
-    try { localStorage.setItem("fh_kpoint", me.point); } catch {}
-    capture(me); };
+    if (me.name.length < 2) return $("#rName").focus(); try { localStorage.setItem("fh_kpoint", me.point); } catch {} capture(me); };
   $("#rGo").onclick = go; $("#rName").onkeydown = e => { if (e.key === "Enter") go(); };
-}
+};
 async function capture(me){
-  card(`<h2>${esc(me.name)}, ${t("regHi")}</h2><p>${t("regSub")}</p><div class="bar"><i id="pb"></i></div>`);
-  $("#card").style.background = "#03060d55";
+  cancelled = false; show("scan"); $("#bar").hidden = false; $("#pb").style.width = "0"; ring("#2563eb55");
+  $("#scanT").textContent = `${me.name}, ${t("regLook")}`; $("#scanS").textContent = t("regSub");
+  try { await camOn(); } catch { return result("err", "📷", t("camErr"), t("camHint"), 5000); }
   const got = [], need = 6, until = Date.now() + 15000;
-  while (got.length < need && Date.now() < until) {
-    const det = await detect();
+  while (!cancelled && got.length < need && Date.now() < until) {
+    const det = await detect().catch(() => null);
     if (det && det.detection.box.width >= vid.videoWidth * MIN_FACE && det.detection.score > 0.6) {
-      got.push(Array.from(det.descriptor)); $("#pb").style.width = (got.length / need * 100) + "%"; drawBox(det, "#34d399");
-      await new Promise(r => setTimeout(r, 450));
-    } else { drawBox(det, "#f59e0b"); await new Promise(r => setTimeout(r, 150)); }
+      got.push(Array.from(det.descriptor)); $("#pb").style.width = (got.length / need * 100) + "%"; ring("#16a34a"); await sleep(400);
+    } else { ring("#f59e0b"); await sleep(120); }
   }
-  $("#card").style.background = "";
-  const back = () => { hideCard(); MODE = homeMode(); applyMode(); };
-  if (got.length < 3) { card(`<h2 class="bad">⚠️</h2><p>${t("regFail")}</p><button class="btn" id="again">${t("reg")}</button><button class="btn ghost" id="pCancel">${t("cancel")}</button>`);
-    $("#again").onclick = () => capture(me); $("#pCancel").onclick = back; return; }
-  // уже есть такое лицо — второй раз не регистрируем
+  if (cancelled) return show("home");
+  if (got.length < 3) return result("err", "🙁", t("regFail"), "", 3500);
   const dup = best(new Float32Array(got[0])) || best(new Float32Array(got[got.length - 1]));
-  if (dup) { card(`<div style="font-size:56px">🙂</div><h2>${t("already")}</h2><p style="font-size:20px">${esc(dup.f.name)}</p><button class="btn ghost" id="pCancel">OK</button>`);
-    $("#pCancel").onclick = back; setTimeout(back, 5000); return; }
-  try { await api("/face/api/register_new", {...me, descriptors: got}); await loadFaces();
-    card(`<div style="font-size:64px">✅</div><h2>${t("regOk")}</h2><p>${esc(me.name)} — ${t("regOkSub")}</p>`);
-    cooldown = {}; setTimeout(back, 3500); }
-  catch (e) { card(`<h2 class="bad">⚠️</h2><p>${esc(e.message)}</p><button class="btn ghost" id="pCancel">OK</button>`); $("#pCancel").onclick = back; }
+  if (dup) return result("err", "🙂", t("already"), esc(dup.f.name), 3500);
+  try { await api("/face/api/register_new", {...me, descriptors: got}); await loadFaces(); result("ok", "✅", t("regOk"), esc(me.name), 3000); }
+  catch (e) { result("err", "⚠️", t("err"), esc(e.message), 4000); }
 }
 
 // ---------- запуск ----------
 (async () => {
   try { if ("wakeLock" in navigator) { const lock = () => navigator.wakeLock.request("screen").catch(() => {}); lock(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && lock()); } } catch {}
-  try { await loadFaces(); } catch (e) { status("⚠️", e.message); return; }
-  status(t("loading"), t("once"));
-  try {
-    await faceapi.tf.setBackend("webgl").catch(() => faceapi.tf.setBackend("cpu")); await faceapi.tf.ready();
-    await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri("/face"), faceapi.nets.faceLandmark68TinyNet.loadFromUri("/face"), faceapi.nets.faceRecognitionNet.loadFromUri("/face")]);
-  } catch (e) { status("⚠️ " + t("loading"), String(e.message || e)); return; }
-  try { await startCam(); } catch (e) { status("📷 " + t("camErr"), t("camHint")); return; }
-  MODE = homeMode(); applyMode(); loop();
-  setInterval(() => { if (MODE === "scan" || MODE === "admin") loadFaces().catch(() => {}); }, 5 * 60000);   // подтягиваем новых сотрудников
+  hint("loading");
+  try { await loadFaces(); } catch (e) { hint(null, "⚠️ " + e.message); return; }
+  try { await loadModels(); } catch (e) { hint(null, "⚠️ " + (e.message || e)); return; }
+  try { await camOn(); } catch { hint("camHint"); }       // спросим разрешение на камеру заранее
+  READY = true; document.querySelectorAll("#bIn,#bOut,#bReg").forEach(b => b.disabled = false);
+  hint(KMODE === "admin" ? "readyAdmin" : "ready");
+  setInterval(() => loadFaces().catch(() => {}), 5 * 60000);
 })();
 </script>
 </body>
