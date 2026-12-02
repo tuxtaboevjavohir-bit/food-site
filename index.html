@@ -273,6 +273,12 @@
       <button class="copy" style="float:none" id="pCopy" data-i18n="copy">Копировать</button>
       <small data-i18n="p_link_hint">Откройте её на планшете или телефоне на каждой точке. Сотрудник входит по своему PIN.</small>
     </div>
+    <div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <span>📷 <b data-i18n="f_link">Планшет на кухне — отметка по лицу:</b></span>
+      <a id="fLink" href="/face" target="_blank" style="color:#67e8f9;font-weight:700"></a>
+      <button class="copy" style="float:none" id="fCopy" data-i18n="copy">Копировать</button>
+      <small data-i18n="f_link_hint">Откройте на планшете с камерой. Один раз введите пароль сайта. Сотрудник нажимает «Регистрация», вводит PIN и смотрит в камеру — дальше отмечается просто лицом.</small>
+    </div>
     <div id="staffBox"></div>
   </section>
 
@@ -475,6 +481,8 @@ const I18N = {
     d_editing:"Открыт сохранённый закуп за {d}. Исправьте суммы и нажмите «Сохранить» — день перезапишется.", d_del:"Удалить день", d_del_q:"Удалить весь закуп за {d}?", d_deleted:"удалён",
     h_search:"Поиск даты: 27 или 27.11", h_notfound:"За «{q}» ничего не сохранено.",
     h_days_all:"за всё время", h_mpdf:"PDF за месяц", h_days_n:"дн.", h_found:"найдено",
+    f_link:"Планшет на кухне — отметка по лицу:", f_link_hint:"Откройте на планшете с камерой. Один раз введите пароль сайта. Сотрудник нажимает «Регистрация», вводит PIN и смотрит в камеру — дальше отмечается просто лицом.",
+    f_face:"Лицо", f_none:"не записано", f_reset:"Сбросить лицо", f_reset_q:"Удалить сохранённое лицо сотрудника «{n}»? Ему нужно будет пройти регистрацию заново.", f_photo:"Фото при отметке",
     sh_checks:"чеков", sh_total:"Все точки", sh_share:"доля выручки",
     tab_buy:"Закуп", buy_h:"Закуп и оплаты поставщикам", b_pdf:"📄 Скачать PDF", b_new:"Новая запись", b_edit:"Изменить запись", b_k_buy:"📦 Закуп", b_k_pay:"💳 Оплата",
     b_amt:"Сумма, ₸", b_note:"Комментарий (накладная, что привезли)", b_hint:"«Закуп» — сколько привёз поставщик (долг растёт). «Оплата» — сколько вы ему заплатили (долг уменьшается).",
@@ -560,6 +568,8 @@ const I18N = {
     d_editing:"{d} күнгі сақталған сатып алу ашық. Сомаларды түзетіп, «Сақтау» басыңыз — күн қайта жазылады.", d_del:"Күнді өшіру", d_del_q:"{d} күнгі барлық сатып алуды өшіру керек пе?", d_deleted:"өшірілді",
     h_search:"Күнді іздеу: 27 немесе 27.11", h_notfound:"«{q}» бойынша ештеңе сақталмаған.",
     h_days_all:"барлық уақыт", h_mpdf:"Айлық PDF", h_days_n:"күн", h_found:"табылды",
+    f_link:"Асханадағы планшет — бет арқылы белгі:", f_link_hint:"Камерасы бар планшетте ашыңыз. Сайт құпиясөзін бір рет енгізіңіз. Қызметкер «Тіркеу» басып, PIN енгізіп, камераға қарайды — кейін тек бетімен белгіленеді.",
+    f_face:"Бет", f_none:"жазылмаған", f_reset:"Бетті өшіру", f_reset_q:"«{n}» қызметкердің сақталған бетін өшіру керек пе? Қайта тіркелуі керек болады.", f_photo:"Белгі кезіндегі фото",
     sh_checks:"чек", sh_total:"Барлық нүктелер", sh_share:"түсім үлесі",
     tab_buy:"Сатып алу", buy_h:"Жеткізушілерден сатып алу және төлемдер", b_pdf:"📄 PDF жүктеу", b_new:"Жаңа жазба", b_edit:"Жазбаны өзгерту", b_k_buy:"📦 Сатып алу", b_k_pay:"💳 Төлем",
     b_amt:"Сома, ₸", b_note:"Түсініктеме (жүкқұжат, не әкелді)", b_hint:"«Сатып алу» — жеткізуші қанша әкелді (қарыз өседі). «Төлем» — сіз қанша төледіңіз (қарыз азаяды).",
@@ -883,6 +893,8 @@ const roleName = r => LANG === "kk" ? (ROLES_KK[r] || r) : r;
 const shiftLbl = s => s === "night" ? "🌙 " + (LANG === "kk" ? "Түнгі 21:00" : "Ночная 21:00") : "☀️ " + (LANG === "kk" ? "Күндізгі 09:00" : "Дневная 09:00");
 $("#pLink").textContent = location.origin + "/p"; $("#pLink").href = "/p";
 $("#pCopy").onclick = () => { navigator.clipboard.writeText(location.origin + "/p"); $("#pCopy").textContent = t("copied"); };
+$("#fLink").textContent = location.origin + "/face";
+$("#fCopy").onclick = () => { navigator.clipboard.writeText(location.origin + "/face"); $("#fCopy").textContent = t("copied"); };
 document.querySelectorAll("#staffSub button").forEach(b => b.onclick = () => { staffSub = b.dataset.s; document.querySelectorAll("#staffSub button").forEach(x => x.classList.toggle("on", x === b)); loadStaffTab(); });
 document.querySelectorAll("#staffPeriod button").forEach(b => b.onclick = () => { staffPeriod = b.dataset.p; document.querySelectorAll("#staffPeriod button").forEach(x => x.classList.toggle("on", x === b)); loadStaffTab(); });
 $("#staffPoint").onchange = () => loadStaffTab();
@@ -896,6 +908,7 @@ async function loadStaffTab(){
 }
 const hm = iso => iso ? iso.slice(11, 16) : "—";
 const dm = iso => iso ? iso.slice(8, 10) + "." + iso.slice(5, 7) : "";
+const phIcon = (pid, m) => pid ? ` <a href="/api/photo/${pid}" target="_blank" title="${t("f_photo")}" style="text-decoration:none">📷</a>` : m === "face" ? " 🙂" : "";
 async function loadAttendance(){
   const box = $("#staffBox"); box.innerHTML = `<small>${t("loading")}</small>`;
   const d = await (await fetch(`/api/attendance?period=${staffPeriod}&point=${encodeURIComponent($("#staffPoint").value)}`)).json();
@@ -905,7 +918,7 @@ async function loadAttendance(){
     ${d.summary.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(roleName(s.role))}</td><td>${esc(s.point)}</td><td>${s.days}</td><td>${s.hours.toFixed(1)}</td>
       <td>${s.lates ? `<span class="down">${s.lates} (${s.late_min} ${t("min")})</span>` : '<span class="up">0</span>'}</td><td>${s.missing ? `<span class="down">${s.missing}</span>` : "0"}</td></tr>`).join("")}</table></div></div>`;
   html += `<div class="card"><h3>${t("att_log")}</h3>${d.visits.length ? `<div class="md"><table><tr><th>${t("date")}</th><th>${t("emp")}</th><th>${t("point")}</th><th>${t("came")}</th><th>${t("left")}</th><th>${t("hours")}</th><th></th></tr>
-    ${d.visits.map(v => `<tr><td>${dm(v.date)}</td><td>${esc(v.name)} <small>${esc(roleName(v.role))}</small></td><td>${esc(v.point)}</td><td>${hm(v.in)}</td><td>${v.open ? `<span class="up">● ${t("now")}</span>` : hm(v.out)}</td>
+    ${d.visits.map(v => `<tr><td>${dm(v.date)}</td><td>${esc(v.name)} <small>${esc(roleName(v.role))}</small></td><td>${esc(v.point)}</td><td>${hm(v.in)}${phIcon(v.in_photo, v.in_method)}</td><td>${v.open ? `<span class="up">● ${t("now")}</span>` : hm(v.out) + phIcon(v.out_photo, v.out_method)}</td>
       <td>${v.hours != null ? v.hours.toFixed(1) : "—"}</td><td>${v.late ? `<span class="down">⏰ ${v.late} ${t("min")}</span>` : ""}${v.no_out ? `<span class="down">${t("no_out")}</span>` : ""}${v.no_in ? `<span class="down">${t("no_in")}</span>` : ""}</td></tr>`).join("")}</table></div>` : `<small>${t("no_data")}</small>`}</div>`;
   box.innerHTML = html;
 }
@@ -935,8 +948,9 @@ function renderStaffList(points){
       <input type="text" id="sfPin" maxlength="4" inputmode="numeric" placeholder="PIN (${t("auto")})">
       <button class="main" id="sfSave" style="padding:10px 16px">${t("st_btn_add")}</button><button class="copy" id="sfCancel" style="float:none;display:none">${t("st_cancel")}</button></div>
       <div id="sfMsg" style="margin:6px 0"></div><small>${t("pin_hint")}</small></div>
-    <div class="card">${STAFF.filter(s => s.active).length ? `<div class="md"><table><tr><th>${t("emp")}</th><th>${t("role")}</th><th>${t("point")}</th><th>${t("shift")}</th><th>PIN</th><th></th></tr>
+    <div class="card">${STAFF.filter(s => s.active).length ? `<div class="md"><table><tr><th>${t("emp")}</th><th>${t("role")}</th><th>${t("point")}</th><th>${t("shift")}</th><th>PIN</th><th>${t("f_face")}</th><th></th></tr>
       ${STAFF.filter(s => s.active).map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(roleName(s.role))}</td><td>${esc(s.point)}</td><td>${shiftLbl(s.shift)}</td><td><code>${esc(s.pin)}</code></td>
+        <td>${s.has_face ? `<span class="up">✅</span> <button class="copy" style="float:none;padding:2px 8px" data-fr="${s.id}" title="${t("f_reset")}">↺</button>` : `<small>${t("f_none")}</small>`}</td>
         <td class="st-act"><button data-e="${s.id}">✎</button><button data-d="${s.id}">🗑</button></td></tr>`).join("")}</table></div>` : `<small>${t("st_none")}</small>`}</div>`;
   const reset = () => { stEditId = null; $("#sfName").value = ""; $("#sfPin").value = ""; $("#sfSave").textContent = t("st_btn_add"); $("#sfTitle").textContent = t("st_add_emp"); $("#sfCancel").style.display = "none"; };
   $("#sfCancel").onclick = reset;
@@ -956,6 +970,8 @@ function renderStaffList(points){
   document.querySelectorAll("[data-e]").forEach(b => b.onclick = () => { const s = STAFF.find(x => x.id == b.dataset.e); stEditId = s.id;
     $("#sfName").value = s.name; $("#sfRole").value = s.role; $("#sfPoint").value = s.point; $("#sfShift").value = s.shift || "day"; $("#sfPin").value = s.pin;
     $("#sfSave").textContent = t("st_btn_save"); $("#sfTitle").textContent = t("st_edit") + ": " + s.name; $("#sfCancel").style.display = ""; });
+  document.querySelectorAll("[data-fr]").forEach(b => b.onclick = async () => { const s = STAFF.find(x => x.id == b.dataset.fr);
+    if (!confirm(t("f_reset_q").replace("{n}", s.name))) return; const d = await (await fetch(`/api/staff/${s.id}/face`, {method:"DELETE"})).json(); STAFF = d.staff; renderStaffList(points); });
   document.querySelectorAll("[data-d]").forEach(b => b.onclick = async () => { const s = STAFF.find(x => x.id == b.dataset.d);
     if (!confirm(t("st_confirm") + " «" + s.name + "»?")) return; const d = await (await fetch("/api/staff/" + s.id, {method:"DELETE"})).json(); STAFF = d.staff; renderStaffList(points); });
 }

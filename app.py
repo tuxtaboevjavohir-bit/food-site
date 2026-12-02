@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-02.1"
+APP_VERSION = "2026-12-02.2"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -73,7 +73,7 @@ button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;backg
 async def auth(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         _last_seen["t"] = _time.time()
-    if not PASSWORD or request.url.path == "/p" or request.url.path.startswith("/p/api/") or request.url.path in ("/login", "/healthz", "/logo.png", "/favicon.png", "/favicon.ico", "/apple-touch-icon.png") or request.url.path.startswith("/webhook/"):
+    if not PASSWORD or request.url.path == "/p" or request.url.path.startswith("/p/api/") or request.url.path == "/face" or request.url.path.startswith("/face/") or request.url.path in ("/login", "/healthz", "/logo.png", "/favicon.png", "/favicon.ico", "/apple-touch-icon.png") or request.url.path.startswith("/webhook/"):
         return await call_next(request)
     if hmac.compare_digest(request.cookies.get("fh_auth", ""), TOKEN):
         return await call_next(request)
@@ -618,6 +618,116 @@ class MarkIn(BaseModel):
 @app.get("/p")
 def point_page():
     return FileResponse(BASE / "point.html")
+
+
+# ---------- отметка по лицу: планшет-киоск на точке ----------
+FACE_FILES = {
+    "face-api.esm.js": "text/javascript",
+    "tiny_face_detector_model-weights_manifest.json": "application/json", "tiny_face_detector_model.bin": "application/octet-stream",
+    "face_landmark_68_tiny_model-weights_manifest.json": "application/json", "face_landmark_68_tiny_model.bin": "application/octet-stream",
+    "face_recognition_model-weights_manifest.json": "application/json", "face_recognition_model.bin": "application/octet-stream",
+}
+
+
+def _kiosk_token() -> str:
+    return hashlib.sha256(f"kiosk:{PASSWORD}".encode()).hexdigest() if PASSWORD else "open"
+
+
+def _kiosk(request: Request):
+    if PASSWORD and request.headers.get("x-kiosk", "") != _kiosk_token():
+        raise HTTPException(401, "Планшет не активирован — введите пароль сайта")
+
+
+class KioskAct(BaseModel):
+    password: str = ""
+
+
+class FaceReg(BaseModel):
+    pin: str
+    descriptors: list
+
+
+class FaceCheck(BaseModel):
+    staff_id: int
+    kind: str = "auto"
+    photo: str = ""
+    distance: float = 0.0
+
+
+@app.get("/face")
+def face_page():
+    return FileResponse(BASE / "face.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/face/{name}")
+def face_file(name: str):
+    if name not in FACE_FILES or not (BASE / name).exists():
+        raise HTTPException(404, f"Нет файла {name} — загрузите его в GitHub")
+    return FileResponse(BASE / name, media_type=FACE_FILES[name], headers={"Cache-Control": "public, max-age=2592000"})
+
+
+@app.post("/face/api/activate")
+def face_activate(body: KioskAct):
+    if PASSWORD and body.password.strip() != PASSWORD:
+        raise HTTPException(400, "Неверный пароль")
+    return {"token": _kiosk_token(), "points": memory.points()}
+
+
+@app.get("/face/api/faces")
+def face_list(request: Request):
+    _kiosk(request)
+    return {"faces": memory.faces_for_kiosk()}
+
+
+@app.post("/face/api/register")
+def face_register(body: FaceReg, request: Request):
+    _kiosk(request)
+    st = memory.staff_by_pin(body.pin)
+    if not st:
+        raise HTTPException(400, "Неверный PIN")
+    try:
+        memory.staff_set_face(st["id"], body.descriptors)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"name": st["name"], "id": st["id"]}
+
+
+@app.get("/face/api/next")
+def face_next(staff_id: int, request: Request):
+    _kiosk(request)
+    st = memory.staff_get(staff_id)
+    if not st:
+        raise HTTPException(404, "Сотрудник не найден")
+    return {"kind": memory.next_kind(staff_id), "name": st["name"], "role": st["role"], "point": st["point"]}
+
+
+@app.post("/face/api/checkin")
+def face_checkin(body: FaceCheck, request: Request):
+    _kiosk(request)
+    st = memory.staff_get(body.staff_id)
+    if not st:
+        raise HTTPException(404, "Сотрудник не найден")
+    kind = body.kind if body.kind in ("in", "out") else memory.next_kind(st["id"])
+    try:
+        return memory.checkin_staff(st, kind, photo=body.photo, method="face")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/staff/{sid}/face")
+def staff_face_clear(sid: int):
+    memory.staff_clear_face(sid)
+    return {"staff": memory.staff_list()}
+
+
+@app.get("/api/photo/{pid}")
+def photo(pid: int):
+    import base64
+    img = memory.photo_get(pid)
+    if not img:
+        raise HTTPException(404, "Фото не найдено")
+    head, b64 = img.split(",", 1)
+    return Response(base64.b64decode(b64), media_type=head[5:].split(";")[0], headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.post("/p/api/checkin")

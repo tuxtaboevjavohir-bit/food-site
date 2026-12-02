@@ -84,10 +84,12 @@ def init_db():
         f"CREATE TABLE IF NOT EXISTS purchases (id {pk}, supplier_id INTEGER NOT NULL, kind TEXT NOT NULL, amount REAL NOT NULL, "
         "day TEXT NOT NULL, point TEXT, note TEXT, created TEXT)"
     )
-    try:
-        _run("ALTER TABLE purchases ADD COLUMN IF NOT EXISTS src TEXT" if USE_PG else "ALTER TABLE purchases ADD COLUMN src TEXT")
-    except Exception:
-        pass  # колонка уже есть
+    for tbl, col in (("purchases", "src TEXT"), ("staff", "face TEXT"), ("attendance", "photo INTEGER"), ("attendance", "method TEXT")):
+        try:
+            _run(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS {col}" if USE_PG else f"ALTER TABLE {tbl} ADD COLUMN {col}")
+        except Exception:
+            pass  # колонка уже есть
+    _run(f"CREATE TABLE IF NOT EXISTS photos (id {pk}, img TEXT NOT NULL, created TEXT)")
     if _run("SELECT COUNT(*) AS n FROM suppliers", fetch="one")["n"] == 0:
         _run("INSERT INTO suppliers(name, active, sort, created) VALUES (?, 1, ?, ?)",
              [(n, i, _now()) for i, n in enumerate(DEFAULT_SUPPLIERS)], many=True)
@@ -275,7 +277,10 @@ def local_now():
 
 def staff_list(active_only: bool = False):
     q = "SELECT * FROM staff" + (" WHERE active = 1" if active_only else "") + " ORDER BY point, name"
-    return _run(q, fetch="all")
+    rows = _run(q, fetch="all")
+    for r in rows:  # отпечаток лица большой — наружу отдаём только «есть / нет»
+        r["has_face"] = bool(r.pop("face", None))
+    return rows
 
 
 def _new_pin():
@@ -315,6 +320,18 @@ def checkin(pin: str, kind: str, lat=None, lng=None) -> dict:
     st = _run("SELECT * FROM staff WHERE pin = ? AND active = 1", (pin.strip(),), fetch="one")
     if not st:
         raise ValueError("Неверный PIN")
+    return checkin_staff(st, kind, lat, lng)
+
+
+def next_kind(sid: int) -> str:
+    """Что отмечать сейчас: если последняя отметка — приход (и не старше 16 ч), то уход."""
+    last = _run("SELECT * FROM attendance WHERE staff_id = ? ORDER BY id DESC LIMIT 1", (sid,), fetch="one")
+    if last and last["kind"] == "in" and (local_now() - datetime.fromisoformat(last["ts"])).total_seconds() < 16 * 3600:
+        return "out"
+    return "in"
+
+
+def checkin_staff(st: dict, kind: str, lat=None, lng=None, photo: str = "", method: str = "pin") -> dict:
     last = _run("SELECT * FROM attendance WHERE staff_id = ? ORDER BY id DESC LIMIT 1", (st["id"],), fetch="one")
     now = local_now()
     if kind == "auto":
@@ -322,7 +339,12 @@ def checkin(pin: str, kind: str, lat=None, lng=None) -> dict:
     if last and last["kind"] == kind and (now - datetime.fromisoformat(last["ts"])).total_seconds() < 120:
         raise ValueError("Уже отмечено — подождите пару минут")
     ts = now.isoformat(timespec="seconds")
-    _run("INSERT INTO attendance(staff_id, point, kind, ts, lat, lng) VALUES (?, ?, ?, ?, ?, ?)", (st["id"], st["point"], kind, ts, lat, lng))
+    pid = None
+    if photo and photo.startswith("data:image/") and len(photo) < 400_000:
+        _run("INSERT INTO photos(img, created) VALUES (?, ?)", (photo, ts))
+        pid = _run("SELECT MAX(id) AS m FROM photos", fetch="one")["m"]
+    _run("INSERT INTO attendance(staff_id, point, kind, ts, lat, lng, photo, method) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+         (st["id"], st["point"], kind, ts, lat, lng, pid, method))
     late = None
     if kind == "in":
         late = _late_minutes(st, now)
@@ -373,6 +395,8 @@ def attendance_report(date_from: str, date_to: str, point: str = "") -> dict:
                 if open_ and hours > 16:  # забыли отметить уход
                     hours, open_ = None, False
                 visits.append({"staff_id": sid, "name": st["name"], "role": st["role"], "point": st["point"], "shift": st["shift"],
+                               "in_photo": e.get("photo"), "out_photo": out.get("photo") if out else None,
+                               "in_method": e.get("method"), "out_method": out.get("method") if out else None,
                                "date": tin.date().isoformat(), "in": tin.isoformat(timespec="minutes"),
                                "out": tout.isoformat(timespec="minutes") if tout else None,
                                "hours": round(hours, 2) if hours is not None else None, "late": _late_minutes(st, tin),
@@ -382,6 +406,7 @@ def attendance_report(date_from: str, date_to: str, point: str = "") -> dict:
                 i += 1
                 if d_from.date() <= tout.date() <= datetime.fromisoformat(date_to).date():
                     visits.append({"staff_id": sid, "name": st["name"], "role": st["role"], "point": st["point"], "shift": st["shift"],
+                                   "out_photo": e.get("photo"), "out_method": e.get("method"),
                                    "date": tout.date().isoformat(), "in": None, "out": tout.isoformat(timespec="minutes"),
                                    "hours": None, "late": None, "open": False, "no_in": True})
     visits.sort(key=lambda v: (v["in"] or v["out"] or ""), reverse=True)
@@ -421,6 +446,39 @@ def order_marks(keys: list[str]) -> dict:
         for r in _run(q, tuple(chunk), fetch="all"):
             out.setdefault(r["order_key"], {})[r["kind"]] = {"ts": r["ts"], "staff_id": r["staff_id"]}
     return out
+
+
+# ---------- лицо (отметка по камере) ----------
+def staff_set_face(sid: int, descriptors: list):
+    import json
+    clean = [[round(float(x), 5) for x in d] for d in descriptors if isinstance(d, list) and len(d) == 128][:10]
+    if len(clean) < 2:
+        raise ValueError("Мало снимков лица — попробуйте ещё раз")
+    _run("UPDATE staff SET face = ? WHERE id = ?", (json.dumps(clean), sid))
+
+
+def staff_clear_face(sid: int):
+    _run("UPDATE staff SET face = NULL WHERE id = ?", (sid,))
+
+
+def faces_for_kiosk() -> list:
+    import json
+    out = []
+    for r in _run("SELECT id, name, role, point, face FROM staff WHERE active = 1 AND face IS NOT NULL", fetch="all"):
+        try:
+            out.append({"id": r["id"], "name": r["name"], "role": r["role"], "point": r["point"], "desc": json.loads(r["face"])})
+        except Exception:
+            pass
+    return out
+
+
+def staff_get(sid: int):
+    return _run("SELECT * FROM staff WHERE id = ? AND active = 1", (sid,), fetch="one")
+
+
+def photo_get(pid: int):
+    r = _run("SELECT img FROM photos WHERE id = ?", (pid,), fetch="one")
+    return r["img"] if r else None
 
 
 def staff_by_pin(pin: str):

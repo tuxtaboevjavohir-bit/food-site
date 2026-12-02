@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Food house — отметка по лицу</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#03060d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root{--bg:#03060d;--panel:rgba(12,22,40,.86);--line:#1b2b48;--txt:#e6f1ff;--mute:#7f93b3;--acc:#22d3ee;--acc2:#a855f7;--ok:#34d399;--bad:#f87171}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,sans-serif;overflow:hidden}
+  header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(#03060dee,#03060d00)}
+  header img{width:34px;height:34px;border-radius:50%}
+  header b{font-size:17px}header small{color:var(--mute)}
+  .hbtns{margin-left:auto;display:flex;gap:8px}
+  .hbtns button,.lang button{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:8px 12px;font-weight:700;font-size:14px}
+  .lang{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.lang button{border:0;border-radius:0;color:var(--mute)}.lang button.on{background:#a5f3fc;color:#020617}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  video,#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  #ring{position:absolute;width:min(62vw,62vh);height:min(78vw,78vh);border-radius:50%;border:4px dashed #22d3ee88;box-shadow:0 0 0 200vmax #03060d77;pointer-events:none;transition:border-color .2s}
+  #ring.ok{border:5px solid var(--ok);box-shadow:0 0 0 200vmax #03060d99,0 0 40px var(--ok)}
+  #ring.bad{border-color:#f59e0b}
+  #status{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:18px 16px 26px;text-align:center;background:linear-gradient(#03060d00,#03060df2 40%)}
+  #status .big{font-size:26px;font-weight:800}
+  #status .sub{color:var(--mute);margin-top:6px;font-size:15px}
+  .card{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:#03060de6;padding:16px}
+  .box{width:min(560px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;text-align:center;box-shadow:0 0 50px #22d3ee22}
+  .box h2{margin:6px 0 4px;font-size:30px}.box p{color:var(--mute);margin:6px 0}
+  .box img.snap{width:150px;height:150px;object-fit:cover;border-radius:50%;border:4px solid var(--acc);transform:scaleX(-1)}
+  .btn{display:block;width:100%;margin-top:12px;padding:20px;border-radius:16px;border:0;font-size:22px;font-weight:800;color:#020617;background:linear-gradient(135deg,var(--acc),var(--acc2))}
+  .btn.out{background:linear-gradient(135deg,#f472b6,#f97316)}
+  .btn.ghost{background:none;border:1px solid var(--line);color:var(--mute);font-size:17px;padding:14px}
+  .btn.sug{outline:4px solid #fff;outline-offset:3px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .count{font-size:14px;color:var(--mute);margin-top:8px}
+  .ok{color:var(--ok)}.bad{color:var(--bad)}
+  .dots{display:flex;gap:14px;justify-content:center;margin:12px 0}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--acc)}.dots i.f{background:var(--acc)}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
+  .pad button{height:64px;border-radius:16px;border:1px solid var(--line);background:#0b1628;color:var(--txt);font-size:26px;font-weight:600}
+  input.pw{width:100%;padding:16px;border-radius:14px;border:1px solid var(--line);background:#03060d;color:var(--txt);font-size:20px;text-align:center;margin-top:10px}
+  .bar{height:10px;border-radius:6px;background:#0e2440;overflow:hidden;margin-top:14px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .3s}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><img src="/logo.png" alt=""><div><b>Food house</b><br><small id="hdr">Face ID</small></div>
+  <div class="hbtns"><button id="regBtn">➕ <span data-t="reg">Регистрация</span></button><div class="lang"><button data-l="ru">РУС</button><button data-l="kk">ҚАЗ</button></div></div></header>
+<div id="stage"><video id="vid" autoplay muted playsinline></video><canvas id="ov"></canvas><div id="ring"></div></div>
+<div id="status"><div class="big" id="st1">…</div><div class="sub" id="st2"></div></div>
+<div class="card" id="card" hidden><div class="box" id="cbox"></div></div>
+<script type="module">
+import * as faceapi from "/face/face-api.esm.js";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const T = {
+  ru:{reg:"Регистрация", loading:"Загружаю распознавание лиц…", once:"первый раз ~8 МБ, потом быстро", cam:"Включаю камеру…", camErr:"Нет доступа к камере",
+      camHint:"Разрешите камеру в настройках браузера и обновите страницу", look:"Посмотрите в камеру", lookSub:"Встаньте прямо перед планшетом",
+      closer:"Подойдите ближе", unknown:"Лицо не узнано", unknownSub:"Если вы новый сотрудник — нажмите «Регистрация» вверху",
+      noFaces:"Пока никто не зарегистрирован", noFacesSub:"Нажмите «Регистрация» вверху и введите свой PIN",
+      came:"✅ Пришёл", left:"🏁 Ушёл", notme:"Это не я", auto:"Отмечу автоматически через", sec:"сек",
+      inok:"Приход отмечен", outok:"Уход отмечен", late:"Опоздание", min:"мин", hello:"Здравствуйте", bye:"До свидания",
+      act:"Активация планшета", actSub:"Введите пароль сайта Food house (один раз на этом планшете)", password:"Пароль", activate:"Активировать", wrongPw:"Неверный пароль",
+      enterPin:"Введите свой PIN", wrongPin:"Неверный PIN", cancel:"Отмена", regHi:"смотрите в камеру", regSub:"Медленно поверните голову чуть влево и вправо",
+      regOk:"Лицо сохранено!", regOkSub:"Теперь просто подходите к планшету — отметка будет по лицу", regFail:"Не получилось увидеть лицо — встаньте ближе к свету и попробуйте снова",
+      already:"Уже отмечено", pinLink:"Отметка по PIN"},
+  kk:{reg:"Тіркеу", loading:"Бет-әлпетті тану жүктелуде…", once:"бірінші рет ~8 МБ, кейін жылдам", cam:"Камера қосылуда…", camErr:"Камераға рұқсат жоқ",
+      camHint:"Браузер баптауларында камераға рұқсат беріп, бетті жаңартыңыз", look:"Камераға қараңыз", lookSub:"Планшеттің дәл алдына тұрыңыз",
+      closer:"Жақынырақ келіңіз", unknown:"Бет танылмады", unknownSub:"Жаңа қызметкер болсаңыз — жоғарыдағы «Тіркеу» батырмасын басыңыз",
+      noFaces:"Әзірге ешкім тіркелмеген", noFacesSub:"Жоғарыдағы «Тіркеу» батырмасын басып, PIN-кодты енгізіңіз",
+      came:"✅ Келдім", left:"🏁 Кеттім", notme:"Бұл мен емес", auto:"Автоматты түрде белгілеймін", sec:"сек",
+      inok:"Келу белгіленді", outok:"Кету белгіленді", late:"Кешігу", min:"мин", hello:"Сәлеметсіз бе", bye:"Сау болыңыз",
+      act:"Планшетті іске қосу", actSub:"Food house сайтының құпиясөзін енгізіңіз (осы планшетте бір рет)", password:"Құпиясөз", activate:"Іске қосу", wrongPw:"Құпиясөз қате",
+      enterPin:"PIN-кодыңызды енгізіңіз", wrongPin:"PIN қате", cancel:"Болдырмау", regHi:"камераға қараңыз", regSub:"Басыңызды баяу сәл солға және оңға бұрыңыз",
+      regOk:"Бет сақталды!", regOkSub:"Енді планшетке жай ғана келіңіз — белгі бет арқылы қойылады", regFail:"Бетті көру мүмкін болмады — жарыққа жақын тұрып, қайталаңыз",
+      already:"Белгіленіп қойған", pinLink:"PIN арқылы белгі"}};
+let L = "ru"; try { L = localStorage.getItem("fh_lang") === "kk" ? "kk" : "ru"; } catch {}
+const t = k => T[L][k] || T.ru[k];
+const applyLang = () => { document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t)); document.querySelectorAll("[data-l]").forEach(b => b.classList.toggle("on", b.dataset.l === L)); };
+document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { L = b.dataset.l; try { localStorage.setItem("fh_lang", L); } catch {} applyLang(); });
+applyLang();
+
+let TOKEN = ""; try { TOKEN = localStorage.getItem("fh_kiosk") || ""; } catch {}
+const MATCH = 0.5, MARGIN = 0.05, MIN_FACE = 0.18;      // строгость распознавания
+let FACES = [], MODE = "boot", streak = {id: null, n: 0}, unknownN = 0, cooldown = {}, busy = false;
+const status = (a, b = "") => { $("#st1").textContent = a; $("#st2").textContent = b; };
+async function api(url, body, method){
+  const r = await fetch(url, {method: method || (body ? "POST" : "GET"), headers: {"Content-Type": "application/json", "X-Kiosk": TOKEN}, body: body ? JSON.stringify(body) : undefined});
+  const d = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(d.detail || r.status); e.code = r.status; throw e; } return d;
+}
+const card = html => { $("#cbox").innerHTML = html; $("#card").hidden = false; };
+const hideCard = () => { $("#card").hidden = true; };
+
+// ---------- активация планшета ----------
+function activate(){
+  return new Promise(res => {
+    card(`<h2>🔐 ${t("act")}</h2><p>${t("actSub")}</p><input class="pw" id="pw" type="password" placeholder="${t("password")}" autocomplete="current-password">
+      <div id="pwErr" class="bad" style="margin-top:8px"></div><button class="btn" id="pwGo">${t("activate")}</button>`);
+    const go = async () => { try { const r = await api("/face/api/activate", {password: $("#pw").value}); TOKEN = r.token; try { localStorage.setItem("fh_kiosk", TOKEN); } catch {} hideCard(); res(); }
+      catch { $("#pwErr").textContent = t("wrongPw"); } };
+    $("#pwGo").onclick = go; $("#pw").onkeydown = e => { if (e.key === "Enter") go(); }; setTimeout(() => $("#pw").focus(), 100);
+  });
+}
+async function loadFaces(){
+  try { FACES = (await api("/face/api/faces")).faces; }
+  catch (e) { if (e.code === 401) { await activate(); return loadFaces(); } throw e; }
+}
+
+// ---------- камера и модели ----------
+const vid = $("#vid"), ov = $("#ov");
+async function startCam(){
+  status(t("cam"));
+  const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: "user", width: {ideal: 640}, height: {ideal: 480}}, audio: false});
+  vid.srcObject = s; await vid.play();
+}
+const opts = new faceapi.TinyFaceDetectorOptions({inputSize: 320, scoreThreshold: 0.5});
+async function detect(){ return faceapi.detectSingleFace(vid, opts).withFaceLandmarks(true).withFaceDescriptor(); }
+function drawBox(det, color){
+  const dims = faceapi.matchDimensions(ov, {width: vid.videoWidth, height: vid.videoHeight}); const ctx = ov.getContext("2d"); ctx.clearRect(0, 0, ov.width, ov.height);
+  if (!det) return; const b = det.detection.box; ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.strokeRect(b.x, b.y, b.width, b.height);
+}
+function best(desc){
+  let top = null, second = Infinity;
+  for (const f of FACES) { let d = Infinity; for (const x of f.desc) d = Math.min(d, faceapi.euclideanDistance(desc, x));
+    if (!top || d < top.d) { if (top) second = Math.min(second, top.d); top = {f, d}; } else second = Math.min(second, d); }
+  return top && top.d < MATCH && second - top.d > MARGIN ? top : null;
+}
+function snapshot(){
+  const c = document.createElement("canvas"), w = 320, h = Math.round(320 * vid.videoHeight / vid.videoWidth) || 240;
+  c.width = w; c.height = h; c.getContext("2d").drawImage(vid, 0, 0, w, h); return c.toDataURL("image/jpeg", 0.7);
+}
+
+// ---------- сканирование ----------
+async function loop(){
+  if (MODE === "scan" && !busy && vid.readyState >= 2) {
+    busy = true;
+    try {
+      const det = await detect();
+      if (!det) { drawBox(null); $("#ring").className = ""; streak = {id: null, n: 0}; unknownN = 0;
+        FACES.length ? status(t("look"), t("lookSub")) : status(t("noFaces"), t("noFacesSub")); }
+      else if (det.detection.box.width < vid.videoWidth * MIN_FACE) { drawBox(det, "#f59e0b"); $("#ring").className = "bad"; status(t("closer")); }
+      else {
+        const m = best(det.descriptor);
+        if (m && !(cooldown[m.f.id] > Date.now())) {
+          drawBox(det, "#34d399"); $("#ring").className = "ok"; unknownN = 0;
+          streak = streak.id === m.f.id ? {id: m.f.id, n: streak.n + 1} : {id: m.f.id, n: 1};
+          status(m.f.name, "…");
+          if (streak.n >= 2) { streak = {id: null, n: 0}; recognized(m.f, m.d); }
+        } else if (!m) {
+          drawBox(det, "#f87171"); $("#ring").className = "bad"; streak = {id: null, n: 0};
+          if (++unknownN >= 3) status(t("unknown"), FACES.length ? t("unknownSub") : t("noFacesSub"));
+        }
+      }
+    } catch (e) { console.log(e); }
+    busy = false;
+  }
+  setTimeout(loop, 300);
+}
+
+// ---------- узнали: подтверждение ----------
+let cdTimer = null;
+async function recognized(f){
+  MODE = "confirm"; const photo = snapshot();
+  let next = "in"; try { next = (await api("/face/api/next?staff_id=" + f.id)).kind; } catch {}
+  let left = 5;
+  const draw = () => card(`<img class="snap" src="${photo}" alt=""><h2>${esc(f.name)}</h2><p>${esc(f.role || "")}${f.point ? " · " + esc(f.point) : ""}</p>
+    <div class="two"><button class="btn ${next === "in" ? "sug" : ""}" id="bIn">${t("came")}</button><button class="btn out ${next === "out" ? "sug" : ""}" id="bOut">${t("left")}</button></div>
+    <div class="count">${t("auto")} ${left} ${t("sec")}: <b>${next === "in" ? t("came") : t("left")}</b></div>
+    <button class="btn ghost" id="bNo">${t("notme")}</button>`);
+  const bind = () => { $("#bIn").onclick = () => mark(f, "in", photo); $("#bOut").onclick = () => mark(f, "out", photo);
+    $("#bNo").onclick = () => { clearInterval(cdTimer); cooldown[f.id] = Date.now() + 4000; hideCard(); MODE = "scan"; }; };
+  draw(); bind();
+  clearInterval(cdTimer);
+  cdTimer = setInterval(() => { left--; if (left <= 0) { clearInterval(cdTimer); mark(f, next, photo); } else { draw(); bind(); } }, 1000);
+}
+async function mark(f, kind, photo){
+  clearInterval(cdTimer);
+  try {
+    const r = await api("/face/api/checkin", {staff_id: f.id, kind, photo});
+    const tm = r.ts.slice(11, 16);
+    card(`<div style="font-size:64px">${kind === "in" ? "👋" : "🏁"}</div><h2>${kind === "in" ? t("hello") : t("bye")}, ${esc(f.name)}!</h2>
+      <p style="font-size:22px" class="ok">${kind === "in" ? t("inok") : t("outok")}: <b>${tm}</b></p>
+      ${r.late ? `<p class="bad" style="font-size:20px">${t("late")}: ${r.late} ${t("min")}</p>` : ""}`);
+  } catch (e) { card(`<h2 class="bad">⚠️</h2><p style="font-size:20px">${esc(e.message)}</p>`); }
+  cooldown[f.id] = Date.now() + 60000;               // этого человека минуту не ловим повторно
+  setTimeout(() => { hideCard(); MODE = "scan"; }, 3500);
+}
+
+// ---------- регистрация лица ----------
+$("#regBtn").onclick = () => { if (MODE === "boot") return; MODE = "reg"; clearInterval(cdTimer); pinPad(""); };
+function pinPad(pin, err){
+  card(`<h2>${t("enterPin")}</h2><div class="dots">${[0,1,2,3].map(i => `<i class="${i < pin.length ? "f" : ""}"></i>`).join("")}</div>
+    ${err ? `<p class="bad">${esc(err)}</p>` : ""}<div class="pad">${[1,2,3,4,5,6,7,8,9,"⌫",0,"✓"].map(k => `<button data-k="${k}">${k}</button>`).join("")}</div>
+    <button class="btn ghost" id="pCancel">${t("cancel")}</button>`);
+  $("#pCancel").onclick = () => { hideCard(); MODE = "scan"; };
+  document.querySelectorAll(".pad button").forEach(b => b.onclick = async () => {
+    const k = b.dataset.k;
+    if (k === "⌫") return pinPad(pin.slice(0, -1));
+    const p = k === "✓" ? pin : pin + k;
+    if (k !== "✓" && p.length < 4) return pinPad(p);
+    try { const me = await (await fetch("/p/api/login", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({pin: p})})).json();
+      if (!me.name) throw 0; capture(p, me); }
+    catch { pinPad("", t("wrongPin")); }
+  });
+}
+async function capture(pin, me){
+  card(`<h2>${esc(me.name)}, ${t("regHi")}</h2><p>${t("regSub")}</p><div class="bar"><i id="pb"></i></div>`);
+  $("#card").style.background = "#03060d55";
+  const got = [], need = 6, until = Date.now() + 15000;
+  while (got.length < need && Date.now() < until) {
+    const det = await detect();
+    if (det && det.detection.box.width >= vid.videoWidth * MIN_FACE && det.detection.score > 0.6) {
+      got.push(Array.from(det.descriptor)); $("#pb").style.width = (got.length / need * 100) + "%"; drawBox(det, "#34d399");
+      await new Promise(r => setTimeout(r, 450));
+    } else { drawBox(det, "#f59e0b"); await new Promise(r => setTimeout(r, 150)); }
+  }
+  $("#card").style.background = "";
+  if (got.length < 3) { card(`<h2 class="bad">⚠️</h2><p>${t("regFail")}</p><button class="btn" id="again">${t("reg")}</button><button class="btn ghost" id="pCancel">${t("cancel")}</button>`);
+    $("#again").onclick = () => capture(pin, me); $("#pCancel").onclick = () => { hideCard(); MODE = "scan"; }; return; }
+  try { await api("/face/api/register", {pin, descriptors: got}); await loadFaces();
+    card(`<div style="font-size:64px">✅</div><h2>${t("regOk")}</h2><p>${esc(me.name)} — ${t("regOkSub")}</p>`);
+    cooldown = {}; setTimeout(() => { hideCard(); MODE = "scan"; }, 3500); }
+  catch (e) { card(`<h2 class="bad">⚠️</h2><p>${esc(e.message)}</p><button class="btn ghost" id="pCancel">OK</button>`); $("#pCancel").onclick = () => { hideCard(); MODE = "scan"; }; }
+}
+
+// ---------- запуск ----------
+(async () => {
+  try { if ("wakeLock" in navigator) { const lock = () => navigator.wakeLock.request("screen").catch(() => {}); lock(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && lock()); } } catch {}
+  try { await loadFaces(); } catch (e) { status("⚠️", e.message); return; }
+  status(t("loading"), t("once"));
+  try {
+    await faceapi.tf.setBackend("webgl").catch(() => faceapi.tf.setBackend("cpu")); await faceapi.tf.ready();
+    await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri("/face"), faceapi.nets.faceLandmark68TinyNet.loadFromUri("/face"), faceapi.nets.faceRecognitionNet.loadFromUri("/face")]);
+  } catch (e) { status("⚠️ " + t("loading"), String(e.message || e)); return; }
+  try { await startCam(); } catch (e) { status("📷 " + t("camErr"), t("camHint")); return; }
+  MODE = "scan"; loop();
+  setInterval(() => { if (MODE === "scan") loadFaces().catch(() => {}); }, 5 * 60000);   // подтягиваем новых сотрудников
+})();
+</script>
+</body>
+</html>
