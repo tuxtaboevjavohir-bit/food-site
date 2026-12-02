@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-02.4"
+APP_VERSION = "2026-12-02.5"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -629,13 +629,17 @@ FACE_FILES = {
 }
 
 
-def _kiosk_token() -> str:
-    return hashlib.sha256(f"kiosk:{PASSWORD}".encode()).hexdigest() if PASSWORD else "open"
+def _kiosk_token(admin: bool = False) -> str:
+    """Два ключа: кухня — только отметка; админ — ещё и регистрация сотрудников."""
+    tag = "kiosk-admin" if admin else "kiosk"
+    return hashlib.sha256(f"{tag}:{PASSWORD}".encode()).hexdigest() if PASSWORD else ("open-admin" if admin else "open")
 
 
-def _kiosk(request: Request):
-    if PASSWORD and request.headers.get("x-kiosk", "") != _kiosk_token():
-        raise HTTPException(401, "Планшет не активирован — введите пароль сайта")
+def _kiosk(request: Request, admin: bool = False):
+    tok = request.headers.get("x-kiosk", "")
+    ok = tok == _kiosk_token(True) or (not admin and tok == _kiosk_token(False))
+    if PASSWORD and not ok:
+        raise HTTPException(401, "Регистрация — только по админ-ссылке" if admin and tok == _kiosk_token(False) else "Планшет не активирован — откройте ссылку из раздела «Персонал»")
 
 
 class KioskAct(BaseModel):
@@ -677,14 +681,14 @@ def face_file(name: str):
 def face_activate(body: KioskAct):
     if PASSWORD and body.password.strip() != PASSWORD:
         raise HTTPException(400, "Неверный пароль")
-    return {"token": _kiosk_token(), "points": memory.points()}
+    return {"token": _kiosk_token(True), "mode": "admin", "points": memory.points()}
 
 
 @app.get("/api/kiosk_link")
 def kiosk_link(request: Request):
     """Ссылка для планшета: владелец (уже вошёл на сайт) отправляет её на планшет — пароль вводить не нужно."""
     base = str(request.base_url).rstrip("/").replace("http://", "https://") if "onrender.com" in str(request.base_url) else str(request.base_url).rstrip("/")
-    return {"url": f"{base}/face#k={_kiosk_token()}"}
+    return {"admin": f"{base}/face#k={_kiosk_token(True)}&m=admin", "kitchen": f"{base}/face#k={_kiosk_token(False)}&m=kitchen"}
 
 
 @app.get("/face/api/faces")
@@ -695,7 +699,7 @@ def face_list(request: Request):
 
 @app.post("/face/api/register_new")
 def face_register_new(body: FaceNew, request: Request):
-    _kiosk(request)
+    _kiosk(request, admin=True)
     try:
         return memory.staff_register_face(body.name, body.role, body.point, body.descriptors)
     except ValueError as e:
@@ -704,7 +708,7 @@ def face_register_new(body: FaceNew, request: Request):
 
 @app.post("/face/api/register")
 def face_register(body: FaceReg, request: Request):
-    _kiosk(request)
+    _kiosk(request, admin=True)
     st = memory.staff_by_pin(body.pin)
     if not st:
         raise HTTPException(400, "Неверный PIN")

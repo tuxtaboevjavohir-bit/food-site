@@ -48,9 +48,10 @@
 </head>
 <body>
 <header><img src="/logo.png" alt=""><div><b>Food house</b><br><small id="hdr">Face ID</small></div>
-  <div class="hbtns"><button id="regBtn">➕ <span data-t="reg">Регистрация</span></button><div class="lang"><button data-l="ru">РУС</button><button data-l="kk">ҚАЗ</button></div></div></header>
+  <div class="hbtns"><button id="regBtn" hidden>➕ <span data-t="reg">Регистрация</span></button><div class="lang"><button data-l="ru">РУС</button><button data-l="kk">ҚАЗ</button></div></div></header>
 <div id="stage"><video id="vid" autoplay muted playsinline></video><canvas id="ov"></canvas><div id="ring"></div></div>
-<div id="status"><div class="big" id="st1">…</div><div class="sub" id="st2"></div></div>
+<div id="status"><div class="big" id="st1">…</div><div class="sub" id="st2"></div>
+  <button class="btn" id="regBig" hidden style="max-width:520px;margin:14px auto 0">➕ <span data-t="regEmp">Зарегистрировать сотрудника</span></button></div>
 <div class="card" id="card" hidden><div class="box" id="cbox"></div></div>
 <script type="module">
 import * as faceapi from "/face/face-api.esm.js";
@@ -59,33 +60,41 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 const T = {
   ru:{reg:"Регистрация", loading:"Загружаю распознавание лиц…", once:"первый раз ~8 МБ, потом быстро", cam:"Включаю камеру…", camErr:"Нет доступа к камере",
       camHint:"Разрешите камеру в настройках браузера и обновите страницу", look:"Посмотрите в камеру", lookSub:"Встаньте прямо перед планшетом",
-      closer:"Подойдите ближе", unknown:"Лицо не узнано", unknownSub:"Если вы новый сотрудник — нажмите «Регистрация» вверху",
-      noFaces:"Пока никто не зарегистрирован", noFacesSub:"Нажмите «Регистрация» вверху, впишите имя и посмотрите в камеру",
+      closer:"Подойдите ближе", unknown:"Лицо не узнано", unknownSub:"Новых сотрудников регистрирует администратор",
+      noFaces:"Пока никто не зарегистрирован", noFacesSub:"Сотрудников регистрирует администратор по админ-ссылке",
       came:"✅ Пришёл", left:"🏁 Ушёл", notme:"Это не я", auto:"Отмечу автоматически через", sec:"сек",
       inok:"Приход отмечен", outok:"Уход отмечен", late:"Опоздание", min:"мин", hello:"Здравствуйте", bye:"До свидания",
       act:"Активация планшета", actSub:"Введите пароль сайта Food house (один раз на этом планшете)", password:"Пароль", activate:"Активировать", wrongPw:"Неверный пароль",
       enterPin:"Введите свой PIN", wrongPin:"Неверный PIN", cancel:"Отмена", regHi:"смотрите в камеру", regSub:"Медленно поверните голову чуть влево и вправо",
       regOk:"Лицо сохранено!", regOkSub:"Теперь просто подходите к планшету — отметка будет по лицу", regFail:"Не получилось увидеть лицо — встаньте ближе к свету и попробуйте снова",
-      already:"Вы уже зарегистрированы", pinLink:"Отметка по PIN", outHint:"Уходите со смены? Нажмите «Ушёл»", newEmp:"Новый сотрудник", yourName:"Имя и фамилия", next:"Дальше — смотреть в камеру"},
+      already:"Вы уже зарегистрированы", pinLink:"Отметка по PIN", modeAdmin:"Режим администратора", modeKitchen:"Фейс-контроль", adminHi:"Регистрация сотрудников", adminSub:"Человек встаёт перед камерой — нажмите кнопку ниже", regEmp:"Зарегистрировать сотрудника", outHint:"Уходите со смены? Нажмите «Ушёл»", newEmp:"Новый сотрудник", yourName:"Имя и фамилия", next:"Дальше — смотреть в камеру"},
   kk:{reg:"Тіркеу", loading:"Бет-әлпетті тану жүктелуде…", once:"бірінші рет ~8 МБ, кейін жылдам", cam:"Камера қосылуда…", camErr:"Камераға рұқсат жоқ",
       camHint:"Браузер баптауларында камераға рұқсат беріп, бетті жаңартыңыз", look:"Камераға қараңыз", lookSub:"Планшеттің дәл алдына тұрыңыз",
-      closer:"Жақынырақ келіңіз", unknown:"Бет танылмады", unknownSub:"Жаңа қызметкер болсаңыз — жоғарыдағы «Тіркеу» батырмасын басыңыз",
-      noFaces:"Әзірге ешкім тіркелмеген", noFacesSub:"Жоғарыдағы «Тіркеу» батырмасын басып, атыңызды жазып, камераға қараңыз",
+      closer:"Жақынырақ келіңіз", unknown:"Бет танылмады", unknownSub:"Жаңа қызметкерлерді әкімші тіркейді",
+      noFaces:"Әзірге ешкім тіркелмеген", noFacesSub:"Қызметкерлерді әкімші әкімші-сілтеме арқылы тіркейді",
       came:"✅ Келдім", left:"🏁 Кеттім", notme:"Бұл мен емес", auto:"Автоматты түрде белгілеймін", sec:"сек",
       inok:"Келу белгіленді", outok:"Кету белгіленді", late:"Кешігу", min:"мин", hello:"Сәлеметсіз бе", bye:"Сау болыңыз",
       act:"Планшетті іске қосу", actSub:"Food house сайтының құпиясөзін енгізіңіз (осы планшетте бір рет)", password:"Құпиясөз", activate:"Іске қосу", wrongPw:"Құпиясөз қате",
       enterPin:"PIN-кодыңызды енгізіңіз", wrongPin:"PIN қате", cancel:"Болдырмау", regHi:"камераға қараңыз", regSub:"Басыңызды баяу сәл солға және оңға бұрыңыз",
       regOk:"Бет сақталды!", regOkSub:"Енді планшетке жай ғана келіңіз — белгі бет арқылы қойылады", regFail:"Бетті көру мүмкін болмады — жарыққа жақын тұрып, қайталаңыз",
-      already:"Сіз тіркелгенсіз", pinLink:"PIN арқылы белгі", outHint:"Ауысымнан кетесіз бе? «Кеттім» басыңыз", newEmp:"Жаңа қызметкер", yourName:"Аты-жөні", next:"Әрі қарай — камераға қарау"}};
+      already:"Сіз тіркелгенсіз", pinLink:"PIN арқылы белгі", modeAdmin:"Әкімші режимі", modeKitchen:"Бет бақылау", adminHi:"Қызметкерлерді тіркеу", adminSub:"Адам камераның алдына тұрады — төмендегі батырманы басыңыз", regEmp:"Қызметкерді тіркеу", outHint:"Ауысымнан кетесіз бе? «Кеттім» басыңыз", newEmp:"Жаңа қызметкер", yourName:"Аты-жөні", next:"Әрі қарай — камераға қарау"}};
 let L = "ru"; try { L = localStorage.getItem("fh_lang") === "kk" ? "kk" : "ru"; } catch {}
 const t = k => T[L][k] || T.ru[k];
-const applyLang = () => { document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t)); document.querySelectorAll("[data-l]").forEach(b => b.classList.toggle("on", b.dataset.l === L)); };
+const applyLang = () => { try { applyMode(); } catch {} document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t)); document.querySelectorAll("[data-l]").forEach(b => b.classList.toggle("on", b.dataset.l === L)); };
 document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { L = b.dataset.l; try { localStorage.setItem("fh_lang", L); } catch {} applyLang(); });
 applyLang();
 
 let TOKEN = ""; try { TOKEN = localStorage.getItem("fh_kiosk") || ""; } catch {}
-{ const m = location.hash.match(/k=([a-z0-9]+)/i);    // ссылка активации от владельца
-  if (m) { TOKEN = m[1]; try { localStorage.setItem("fh_kiosk", TOKEN); } catch {} history.replaceState(null, "", location.pathname); } }
+let KMODE = "kitchen"; try { KMODE = localStorage.getItem("fh_kmode") === "admin" ? "admin" : "kitchen"; } catch {}
+{ const m = location.hash.match(/k=([a-z0-9-]+)/i), md = location.hash.match(/m=(admin|kitchen)/);   // ссылка из «Персонала»
+  if (m) { TOKEN = m[1]; KMODE = md ? md[1] : "kitchen"; try { localStorage.setItem("fh_kiosk", TOKEN); localStorage.setItem("fh_kmode", KMODE); } catch {}
+    history.replaceState(null, "", location.pathname); } }
+const homeMode = () => KMODE === "admin" ? "admin" : "scan";
+function applyMode(){
+  $("#regBtn").hidden = KMODE !== "admin"; $("#regBig").hidden = KMODE !== "admin";
+  $("#hdr").textContent = KMODE === "admin" ? t("modeAdmin") : t("modeKitchen");
+  if (MODE === "admin") status(t("adminHi"), t("adminSub"));
+}
 const MATCH = 0.5, MARGIN = 0.05, MIN_FACE = 0.18;      // строгость распознавания
 let FACES = [], MODE = "boot", streak = {id: null, n: 0}, unknownN = 0, cooldown = {}, busy = false;
 const status = (a, b = "") => { $("#st1").textContent = a; $("#st2").textContent = b; };
@@ -101,7 +110,8 @@ function activate(){
   return new Promise(res => {
     card(`<h2>🔐 ${t("act")}</h2><p>${t("actSub")}</p><input class="pw" id="pw" type="password" placeholder="${t("password")}" autocomplete="current-password">
       <div id="pwErr" class="bad" style="margin-top:8px"></div><button class="btn" id="pwGo">${t("activate")}</button>`);
-    const go = async () => { try { const r = await api("/face/api/activate", {password: $("#pw").value}); TOKEN = r.token; try { localStorage.setItem("fh_kiosk", TOKEN); } catch {} hideCard(); res(); }
+    const go = async () => { try { const r = await api("/face/api/activate", {password: $("#pw").value}); TOKEN = r.token; KMODE = "admin";
+      try { localStorage.setItem("fh_kiosk", TOKEN); localStorage.setItem("fh_kmode", "admin"); } catch {} applyMode(); hideCard(); res(); }
       catch { $("#pwErr").textContent = t("wrongPw"); } };
     $("#pwGo").onclick = go; $("#pw").onkeydown = e => { if (e.key === "Enter") go(); }; setTimeout(() => $("#pw").focus(), 100);
   });
@@ -199,7 +209,8 @@ async function mark(f, kind, photo){
 // ---------- регистрация нового сотрудника: имя + лицо ----------
 const ROLES = {ru: ["Повар", "Кассир", "Курьер", "Оператор", "Администратор", "Другое"], kk: ["Аспаз", "Кассир", "Курьер", "Оператор", "Әкімші", "Басқа"]};
 let POINTS = [];
-$("#regBtn").onclick = () => { if (MODE === "boot" || MODE === "reg" || MODE === "done") return; MODE = "reg"; clearInterval(cdTimer); regForm(); };
+$("#regBig") && ($("#regBig").onclick = () => $("#regBtn").click());
+$("#regBtn").onclick = () => { if (KMODE !== "admin" || MODE === "boot" || MODE === "reg" || MODE === "done") return; MODE = "reg"; clearInterval(cdTimer); regForm(); };
 function regForm(err){
   let lastPt = ""; try { lastPt = localStorage.getItem("fh_kpoint") || ""; } catch {}
   card(`<h2>➕ ${t("newEmp")}</h2>
@@ -208,7 +219,7 @@ function regForm(err){
     <select class="pw" id="rPoint" style="text-align:left">${POINTS.map(p => `<option ${p === lastPt ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
     ${err ? `<p class="bad">${esc(err)}</p>` : ""}
     <button class="btn" id="rGo">📷 ${t("next")}</button><button class="btn ghost" id="pCancel">${t("cancel")}</button>`);
-  $("#pCancel").onclick = () => { hideCard(); MODE = "scan"; };
+  $("#pCancel").onclick = () => { hideCard(); MODE = homeMode(); applyMode(); };
   setTimeout(() => $("#rName").focus(), 100);
   const go = () => { const me = {name: $("#rName").value.trim(), role: $("#rRole").value, point: $("#rPoint").value};
     if (me.name.length < 2) { $("#rName").focus(); return; }
@@ -228,7 +239,7 @@ async function capture(me){
     } else { drawBox(det, "#f59e0b"); await new Promise(r => setTimeout(r, 150)); }
   }
   $("#card").style.background = "";
-  const back = () => { hideCard(); MODE = "scan"; };
+  const back = () => { hideCard(); MODE = homeMode(); applyMode(); };
   if (got.length < 3) { card(`<h2 class="bad">⚠️</h2><p>${t("regFail")}</p><button class="btn" id="again">${t("reg")}</button><button class="btn ghost" id="pCancel">${t("cancel")}</button>`);
     $("#again").onclick = () => capture(me); $("#pCancel").onclick = back; return; }
   // уже есть такое лицо — второй раз не регистрируем
@@ -251,8 +262,8 @@ async function capture(me){
     await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri("/face"), faceapi.nets.faceLandmark68TinyNet.loadFromUri("/face"), faceapi.nets.faceRecognitionNet.loadFromUri("/face")]);
   } catch (e) { status("⚠️ " + t("loading"), String(e.message || e)); return; }
   try { await startCam(); } catch (e) { status("📷 " + t("camErr"), t("camHint")); return; }
-  MODE = "scan"; loop();
-  setInterval(() => { if (MODE === "scan") loadFaces().catch(() => {}); }, 5 * 60000);   // подтягиваем новых сотрудников
+  MODE = homeMode(); applyMode(); loop();
+  setInterval(() => { if (MODE === "scan" || MODE === "admin") loadFaces().catch(() => {}); }, 5 * 60000);   // подтягиваем новых сотрудников
 })();
 </script>
 </body>
