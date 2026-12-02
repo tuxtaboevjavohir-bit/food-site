@@ -40,7 +40,8 @@
   .dots{display:flex;gap:14px;justify-content:center;margin:12px 0}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--acc)}.dots i.f{background:var(--acc)}
   .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
   .pad button{height:64px;border-radius:16px;border:1px solid var(--line);background:#0b1628;color:var(--txt);font-size:26px;font-weight:600}
-  input.pw{width:100%;padding:16px;border-radius:14px;border:1px solid var(--line);background:#03060d;color:var(--txt);font-size:20px;text-align:center;margin-top:10px}
+  select.pw{appearance:none}
+  input.pw,select.pw{width:100%;padding:16px;border-radius:14px;border:1px solid var(--line);background:#03060d;color:var(--txt);font-size:20px;text-align:center;margin-top:10px}
   .bar{height:10px;border-radius:6px;background:#0e2440;overflow:hidden;margin-top:14px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .3s}
   [hidden]{display:none!important}
 </style>
@@ -59,23 +60,23 @@ const T = {
   ru:{reg:"Регистрация", loading:"Загружаю распознавание лиц…", once:"первый раз ~8 МБ, потом быстро", cam:"Включаю камеру…", camErr:"Нет доступа к камере",
       camHint:"Разрешите камеру в настройках браузера и обновите страницу", look:"Посмотрите в камеру", lookSub:"Встаньте прямо перед планшетом",
       closer:"Подойдите ближе", unknown:"Лицо не узнано", unknownSub:"Если вы новый сотрудник — нажмите «Регистрация» вверху",
-      noFaces:"Пока никто не зарегистрирован", noFacesSub:"Нажмите «Регистрация» вверху и введите свой PIN",
+      noFaces:"Пока никто не зарегистрирован", noFacesSub:"Нажмите «Регистрация» вверху, впишите имя и посмотрите в камеру",
       came:"✅ Пришёл", left:"🏁 Ушёл", notme:"Это не я", auto:"Отмечу автоматически через", sec:"сек",
       inok:"Приход отмечен", outok:"Уход отмечен", late:"Опоздание", min:"мин", hello:"Здравствуйте", bye:"До свидания",
       act:"Активация планшета", actSub:"Введите пароль сайта Food house (один раз на этом планшете)", password:"Пароль", activate:"Активировать", wrongPw:"Неверный пароль",
       enterPin:"Введите свой PIN", wrongPin:"Неверный PIN", cancel:"Отмена", regHi:"смотрите в камеру", regSub:"Медленно поверните голову чуть влево и вправо",
       regOk:"Лицо сохранено!", regOkSub:"Теперь просто подходите к планшету — отметка будет по лицу", regFail:"Не получилось увидеть лицо — встаньте ближе к свету и попробуйте снова",
-      already:"Уже отмечено", pinLink:"Отметка по PIN"},
+      already:"Вы уже зарегистрированы", pinLink:"Отметка по PIN", outHint:"Уходите со смены? Нажмите «Ушёл»", newEmp:"Новый сотрудник", yourName:"Имя и фамилия", next:"Дальше — смотреть в камеру"},
   kk:{reg:"Тіркеу", loading:"Бет-әлпетті тану жүктелуде…", once:"бірінші рет ~8 МБ, кейін жылдам", cam:"Камера қосылуда…", camErr:"Камераға рұқсат жоқ",
       camHint:"Браузер баптауларында камераға рұқсат беріп, бетті жаңартыңыз", look:"Камераға қараңыз", lookSub:"Планшеттің дәл алдына тұрыңыз",
       closer:"Жақынырақ келіңіз", unknown:"Бет танылмады", unknownSub:"Жаңа қызметкер болсаңыз — жоғарыдағы «Тіркеу» батырмасын басыңыз",
-      noFaces:"Әзірге ешкім тіркелмеген", noFacesSub:"Жоғарыдағы «Тіркеу» батырмасын басып, PIN-кодты енгізіңіз",
+      noFaces:"Әзірге ешкім тіркелмеген", noFacesSub:"Жоғарыдағы «Тіркеу» батырмасын басып, атыңызды жазып, камераға қараңыз",
       came:"✅ Келдім", left:"🏁 Кеттім", notme:"Бұл мен емес", auto:"Автоматты түрде белгілеймін", sec:"сек",
       inok:"Келу белгіленді", outok:"Кету белгіленді", late:"Кешігу", min:"мин", hello:"Сәлеметсіз бе", bye:"Сау болыңыз",
       act:"Планшетті іске қосу", actSub:"Food house сайтының құпиясөзін енгізіңіз (осы планшетте бір рет)", password:"Құпиясөз", activate:"Іске қосу", wrongPw:"Құпиясөз қате",
       enterPin:"PIN-кодыңызды енгізіңіз", wrongPin:"PIN қате", cancel:"Болдырмау", regHi:"камераға қараңыз", regSub:"Басыңызды баяу сәл солға және оңға бұрыңыз",
       regOk:"Бет сақталды!", regOkSub:"Енді планшетке жай ғана келіңіз — белгі бет арқылы қойылады", regFail:"Бетті көру мүмкін болмады — жарыққа жақын тұрып, қайталаңыз",
-      already:"Белгіленіп қойған", pinLink:"PIN арқылы белгі"}};
+      already:"Сіз тіркелгенсіз", pinLink:"PIN арқылы белгі", outHint:"Ауысымнан кетесіз бе? «Кеттім» басыңыз", newEmp:"Жаңа қызметкер", yourName:"Аты-жөні", next:"Әрі қарай — камераға қарау"}};
 let L = "ru"; try { L = localStorage.getItem("fh_lang") === "kk" ? "kk" : "ru"; } catch {}
 const t = k => T[L][k] || T.ru[k];
 const applyLang = () => { document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t)); document.querySelectorAll("[data-l]").forEach(b => b.classList.toggle("on", b.dataset.l === L)); };
@@ -104,7 +105,7 @@ function activate(){
   });
 }
 async function loadFaces(){
-  try { FACES = (await api("/face/api/faces")).faces; }
+  try { const r = await api("/face/api/faces"); FACES = r.faces; POINTS = r.points || []; }
   catch (e) { if (e.code === 401) { await activate(); return loadFaces(); } throw e; }
 }
 
@@ -164,19 +165,24 @@ let cdTimer = null;
 async function recognized(f){
   MODE = "confirm"; const photo = snapshot();
   let next = "in"; try { next = (await api("/face/api/next?staff_id=" + f.id)).kind; } catch {}
-  let left = 5;
+  if (MODE !== "confirm") return;                    // пока ждали — нажали «Регистрация»
+  // приход — автоматически через 5 сек; уход — только кнопкой (повар ходит мимо планшета весь день)
+  const auto = next === "in"; let left = auto ? 5 : 10;
   const draw = () => card(`<img class="snap" src="${photo}" alt=""><h2>${esc(f.name)}</h2><p>${esc(f.role || "")}${f.point ? " · " + esc(f.point) : ""}</p>
     <div class="two"><button class="btn ${next === "in" ? "sug" : ""}" id="bIn">${t("came")}</button><button class="btn out ${next === "out" ? "sug" : ""}" id="bOut">${t("left")}</button></div>
-    <div class="count">${t("auto")} ${left} ${t("sec")}: <b>${next === "in" ? t("came") : t("left")}</b></div>
+    <div class="count">${auto ? `${t("auto")} ${left} ${t("sec")}: <b>${t("came")}</b>` : `${t("outHint")} · ${left} ${t("sec")}`}</div>
     <button class="btn ghost" id="bNo">${t("notme")}</button>`);
   const bind = () => { $("#bIn").onclick = () => mark(f, "in", photo); $("#bOut").onclick = () => mark(f, "out", photo);
     $("#bNo").onclick = () => { clearInterval(cdTimer); cooldown[f.id] = Date.now() + 4000; hideCard(); MODE = "scan"; }; };
   draw(); bind();
   clearInterval(cdTimer);
-  cdTimer = setInterval(() => { left--; if (left <= 0) { clearInterval(cdTimer); mark(f, next, photo); } else { draw(); bind(); } }, 1000);
+  cdTimer = setInterval(() => { if (MODE !== "confirm") return clearInterval(cdTimer); left--;
+    if (left <= 0) { clearInterval(cdTimer); if (auto) mark(f, next, photo); else { cooldown[f.id] = Date.now() + 10 * 60000; hideCard(); MODE = "scan"; } } else { draw(); bind(); } }, 1000);
 }
 async function mark(f, kind, photo){
   clearInterval(cdTimer);
+  if (MODE !== "confirm") return;
+  MODE = "done";
   try {
     const r = await api("/face/api/checkin", {staff_id: f.id, kind, photo});
     const tm = r.ts.slice(11, 16);
@@ -184,28 +190,31 @@ async function mark(f, kind, photo){
       <p style="font-size:22px" class="ok">${kind === "in" ? t("inok") : t("outok")}: <b>${tm}</b></p>
       ${r.late ? `<p class="bad" style="font-size:20px">${t("late")}: ${r.late} ${t("min")}</p>` : ""}`);
   } catch (e) { card(`<h2 class="bad">⚠️</h2><p style="font-size:20px">${esc(e.message)}</p>`); }
-  cooldown[f.id] = Date.now() + 60000;               // этого человека минуту не ловим повторно
-  setTimeout(() => { hideCard(); MODE = "scan"; }, 3500);
+  cooldown[f.id] = Date.now() + (kind === "in" ? 20 : 5) * 60000;   // после прихода 20 мин не беспокоим
+  setTimeout(() => { if (MODE === "done") { hideCard(); MODE = "scan"; } }, 3500);
 }
 
-// ---------- регистрация лица ----------
-$("#regBtn").onclick = () => { if (MODE === "boot") return; MODE = "reg"; clearInterval(cdTimer); pinPad(""); };
-function pinPad(pin, err){
-  card(`<h2>${t("enterPin")}</h2><div class="dots">${[0,1,2,3].map(i => `<i class="${i < pin.length ? "f" : ""}"></i>`).join("")}</div>
-    ${err ? `<p class="bad">${esc(err)}</p>` : ""}<div class="pad">${[1,2,3,4,5,6,7,8,9,"⌫",0,"✓"].map(k => `<button data-k="${k}">${k}</button>`).join("")}</div>
-    <button class="btn ghost" id="pCancel">${t("cancel")}</button>`);
+// ---------- регистрация нового сотрудника: имя + лицо ----------
+const ROLES = {ru: ["Повар", "Кассир", "Курьер", "Оператор", "Администратор", "Другое"], kk: ["Аспаз", "Кассир", "Курьер", "Оператор", "Әкімші", "Басқа"]};
+let POINTS = [];
+$("#regBtn").onclick = () => { if (MODE === "boot" || MODE === "reg" || MODE === "done") return; MODE = "reg"; clearInterval(cdTimer); regForm(); };
+function regForm(err){
+  let lastPt = ""; try { lastPt = localStorage.getItem("fh_kpoint") || ""; } catch {}
+  card(`<h2>➕ ${t("newEmp")}</h2>
+    <input class="pw" id="rName" type="text" placeholder="${t("yourName")}" autocomplete="off" style="text-align:left">
+    <select class="pw" id="rRole" style="text-align:left">${ROLES.ru.map((r, i) => `<option value="${r}">${ROLES[L][i]}</option>`).join("")}</select>
+    <select class="pw" id="rPoint" style="text-align:left">${POINTS.map(p => `<option ${p === lastPt ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
+    ${err ? `<p class="bad">${esc(err)}</p>` : ""}
+    <button class="btn" id="rGo">📷 ${t("next")}</button><button class="btn ghost" id="pCancel">${t("cancel")}</button>`);
   $("#pCancel").onclick = () => { hideCard(); MODE = "scan"; };
-  document.querySelectorAll(".pad button").forEach(b => b.onclick = async () => {
-    const k = b.dataset.k;
-    if (k === "⌫") return pinPad(pin.slice(0, -1));
-    const p = k === "✓" ? pin : pin + k;
-    if (k !== "✓" && p.length < 4) return pinPad(p);
-    try { const me = await (await fetch("/p/api/login", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({pin: p})})).json();
-      if (!me.name) throw 0; capture(p, me); }
-    catch { pinPad("", t("wrongPin")); }
-  });
+  setTimeout(() => $("#rName").focus(), 100);
+  const go = () => { const me = {name: $("#rName").value.trim(), role: $("#rRole").value, point: $("#rPoint").value};
+    if (me.name.length < 2) { $("#rName").focus(); return; }
+    try { localStorage.setItem("fh_kpoint", me.point); } catch {}
+    capture(me); };
+  $("#rGo").onclick = go; $("#rName").onkeydown = e => { if (e.key === "Enter") go(); };
 }
-async function capture(pin, me){
+async function capture(me){
   card(`<h2>${esc(me.name)}, ${t("regHi")}</h2><p>${t("regSub")}</p><div class="bar"><i id="pb"></i></div>`);
   $("#card").style.background = "#03060d55";
   const got = [], need = 6, until = Date.now() + 15000;
@@ -217,12 +226,17 @@ async function capture(pin, me){
     } else { drawBox(det, "#f59e0b"); await new Promise(r => setTimeout(r, 150)); }
   }
   $("#card").style.background = "";
+  const back = () => { hideCard(); MODE = "scan"; };
   if (got.length < 3) { card(`<h2 class="bad">⚠️</h2><p>${t("regFail")}</p><button class="btn" id="again">${t("reg")}</button><button class="btn ghost" id="pCancel">${t("cancel")}</button>`);
-    $("#again").onclick = () => capture(pin, me); $("#pCancel").onclick = () => { hideCard(); MODE = "scan"; }; return; }
-  try { await api("/face/api/register", {pin, descriptors: got}); await loadFaces();
+    $("#again").onclick = () => capture(me); $("#pCancel").onclick = back; return; }
+  // уже есть такое лицо — второй раз не регистрируем
+  const dup = best(new Float32Array(got[0])) || best(new Float32Array(got[got.length - 1]));
+  if (dup) { card(`<div style="font-size:56px">🙂</div><h2>${t("already")}</h2><p style="font-size:20px">${esc(dup.f.name)}</p><button class="btn ghost" id="pCancel">OK</button>`);
+    $("#pCancel").onclick = back; setTimeout(back, 5000); return; }
+  try { await api("/face/api/register_new", {...me, descriptors: got}); await loadFaces();
     card(`<div style="font-size:64px">✅</div><h2>${t("regOk")}</h2><p>${esc(me.name)} — ${t("regOkSub")}</p>`);
-    cooldown = {}; setTimeout(() => { hideCard(); MODE = "scan"; }, 3500); }
-  catch (e) { card(`<h2 class="bad">⚠️</h2><p>${esc(e.message)}</p><button class="btn ghost" id="pCancel">OK</button>`); $("#pCancel").onclick = () => { hideCard(); MODE = "scan"; }; }
+    cooldown = {}; setTimeout(back, 3500); }
+  catch (e) { card(`<h2 class="bad">⚠️</h2><p>${esc(e.message)}</p><button class="btn ghost" id="pCancel">OK</button>`); $("#pCancel").onclick = back; }
 }
 
 // ---------- запуск ----------

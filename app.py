@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-02.2"
+APP_VERSION = "2026-12-02.3"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -647,6 +647,13 @@ class FaceReg(BaseModel):
     descriptors: list
 
 
+class FaceNew(BaseModel):
+    name: str
+    role: str = ""
+    point: str = ""
+    descriptors: list
+
+
 class FaceCheck(BaseModel):
     staff_id: int
     kind: str = "auto"
@@ -676,7 +683,16 @@ def face_activate(body: KioskAct):
 @app.get("/face/api/faces")
 def face_list(request: Request):
     _kiosk(request)
-    return {"faces": memory.faces_for_kiosk()}
+    return {"faces": memory.faces_for_kiosk(), "points": memory.points()}
+
+
+@app.post("/face/api/register_new")
+def face_register_new(body: FaceNew, request: Request):
+    _kiosk(request)
+    try:
+        return memory.staff_register_face(body.name, body.role, body.point, body.descriptors)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.post("/face/api/register")

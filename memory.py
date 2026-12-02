@@ -90,6 +90,11 @@ def init_db():
         except Exception:
             pass  # колонка уже есть
     _run(f"CREATE TABLE IF NOT EXISTS photos (id {pk}, img TEXT NOT NULL, created TEXT)")
+    # один раз: начать персонал с чистого листа (переход на отметку по лицу)
+    if not _run("SELECT v FROM settings WHERE k = 'staff_reset_face_v1'", fetch="one"):
+        for tbl in ("attendance", "photos", "staff"):
+            _run(f"DELETE FROM {tbl}")
+        _run("INSERT INTO settings(k, v) VALUES ('staff_reset_face_v1', ?)", (_now(),))
     if _run("SELECT COUNT(*) AS n FROM suppliers", fetch="one")["n"] == 0:
         _run("INSERT INTO suppliers(name, active, sort, created) VALUES (?, 1, ?, ?)",
              [(n, i, _now()) for i, n in enumerate(DEFAULT_SUPPLIERS)], many=True)
@@ -455,6 +460,23 @@ def staff_set_face(sid: int, descriptors: list):
     if len(clean) < 2:
         raise ValueError("Мало снимков лица — попробуйте ещё раз")
     _run("UPDATE staff SET face = ? WHERE id = ?", (json.dumps(clean), sid))
+
+
+def staff_register_face(name: str, role: str, point: str, descriptors: list) -> dict:
+    """Новый сотрудник регистрируется сам на планшете: имя + лицо (PIN создаётся автоматически)."""
+    name = (name or "").strip()
+    if len(name) < 2:
+        raise ValueError("Впишите имя")
+    pin = _new_pin()
+    _run("INSERT INTO staff(name, role, point, shift, pin, phone, active, created) VALUES (?, ?, ?, 'day', ?, '', 1, ?)",
+         (name[:60], (role or "")[:40], (point or "")[:60], pin, _now()))
+    st = _run("SELECT * FROM staff WHERE pin = ?", (pin,), fetch="one")
+    try:
+        staff_set_face(st["id"], descriptors)
+    except ValueError:
+        _run("DELETE FROM staff WHERE id = ?", (st["id"],))
+        raise
+    return {"id": st["id"], "name": st["name"], "role": st["role"], "point": st["point"]}
 
 
 def staff_clear_face(sid: int):
