@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-03.6"
+APP_VERSION = "2026-12-03.7"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -809,6 +809,24 @@ def crm_settings_save(body: dict):
     return customers.settings_save(body)
 
 
+class GuestIn(BaseModel):
+    phone: str
+    name: str = ""
+
+
+@app.get("/api/crm/guest")
+def crm_guest(phone: str):
+    return customers.guest_card(phone)
+
+
+@app.post("/api/crm/guest")
+def crm_guest_name(body: GuestIn):
+    if not body.name.strip():
+        raise HTTPException(400, "Введите имя")
+    customers.set_name(body.phone, body.name)
+    return customers.guest_card(body.phone)
+
+
 @app.get("/api/crm/links")
 def crm_links(request: Request):
     base = str(request.base_url).rstrip("/")
@@ -824,8 +842,9 @@ def crm_ai_text(body: TextIn):
            "regular": "постоянные клиенты (поблагодарить, удержать)", "vip": "самые ценные клиенты (особое предложение)",
            "lead": "люди, которые писали, но ещё не заказывали"}.get(body.segment, "все клиенты")
     if agents.demo_mode():
-        return {"text": "Скучаем по вам! 🌯 Сегодня −15% на любой донер по промокоду BACK15. Закажите онлайн: " + "{menu}"}
-    sys_ = ("Ты маркетолог фастфуда Food house (Казахстан). Пиши одно короткое сообщение для WhatsApp: 2–4 предложения, дружелюбно, "
+        return {"text": "{name}, здравствуйте! Скучаем по Вам! 🌯 Сегодня −15% на любой донер по промокоду BACK15. Закажите онлайн: " + "{menu}"}
+    sys_ = ("Ты маркетолог фастфуда Food house (Казахстан). Пиши одно короткое сообщение для WhatsApp: 2–4 предложения, уважительно на «Вы», тепло, "
+            "начни с обращения по имени: «{name}, здравствуйте!» (по-казахски «{name}, сәлеметсіз бе!»), "
             "с одним эмодзи, с конкретным предложением и призывом заказать. Можно использовать {name} — имя клиента и {menu} — ссылку на онлайн-меню. "
             "Без выдуманных цен. Отвечай только текстом сообщения на языке запроса.")
     text = agents._ask(sys_ + memory.memory_context()[:6000], f"Кому: {seg}. Цель: {body.goal or 'вернуть клиента и получить заказ'}.", 400)
@@ -1356,7 +1375,14 @@ async def wa_incoming(request: Request, background: BackgroundTasks):
 
 @app.get("/api/wa/chats")
 def wa_chats():
-    return {"connected": whatsapp.connected(), "autoreply": whatsapp.autoreply_on(), "chats": memory.wa_chats()}
+    chats = memory.wa_chats()
+    try:  # имя из базы клиентов важнее имени из профиля WhatsApp
+        names = {r["phone"]: r["name"] for r in memory._run("SELECT phone, name FROM customers WHERE name IS NOT NULL AND name <> ''", fetch="all")}
+        for c in chats:
+            c["name"] = names.get(customers.norm_phone(c["phone"])) or c["name"]
+    except Exception:
+        pass
+    return {"connected": whatsapp.connected(), "autoreply": whatsapp.autoreply_on(), "chats": chats}
 
 
 @app.get("/api/wa/history")

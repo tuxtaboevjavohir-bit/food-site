@@ -23,6 +23,13 @@ def init():
     _run(f"CREATE TABLE IF NOT EXISTS promos (id {pk}, code TEXT NOT NULL, kind TEXT NOT NULL, value REAL NOT NULL, min_sum REAL, "
          "date_from TEXT, date_to TEXT, active INTEGER NOT NULL DEFAULT 1, uses INTEGER NOT NULL DEFAULT 0, note TEXT)")
     _run(f"CREATE TABLE IF NOT EXISTS reviews (id {pk}, created TEXT, point TEXT, order_id INTEGER, phone TEXT, rating INTEGER, comment TEXT, handled INTEGER NOT NULL DEFAULT 0)")
+    # name_ok = 1: имя назвал сам клиент (в заказе, в переписке или исправил менеджер); 0 — из профиля WhatsApp
+    try:
+        _run("ALTER TABLE customers ADD COLUMN IF NOT EXISTS name_ok INTEGER NOT NULL DEFAULT 0" if memory.USE_PG else
+             "ALTER TABLE customers ADD COLUMN name_ok INTEGER NOT NULL DEFAULT 0")
+    except Exception:
+        pass
+    _run("UPDATE customers SET name_ok = 1 WHERE name_ok = 0 AND name IS NOT NULL AND name <> '' AND source IN ('онлайн-заказ', 'вручную', 'импорт')")
 
 
 # ---------- настройки ----------
@@ -72,6 +79,56 @@ def customer(phone: str, create: bool = False, name: str = "", source: str = "")
     elif c and name and not c["name"]:
         _run("UPDATE customers SET name = ? WHERE id = ?", (name[:60], c["id"]))
     return c
+
+
+def set_name(phone: str, name: str):
+    """Имя, которое назвал сам клиент или поправил менеджер, — главное."""
+    name = re.sub(r"\s+", " ", (name or "")).strip()[:60]
+    c = customer(phone, create=True, name=name)
+    if c and name:
+        _run("UPDATE customers SET name = ?, name_ok = 1 WHERE id = ?", (name, c["id"]))
+
+
+def guest_card(phone: str) -> dict:
+    """Короткая карточка гостя: имя, заказы, бонусы, что любит."""
+    c = customer(phone)
+    if not c:
+        return {"phone": norm_phone(phone), "name": "", "name_ok": False, "orders": 0, "total": 0, "bonus": 0, "last_order": None, "favorites": [], "last_rating": None}
+    fav = {}
+    for r in _run("SELECT items FROM web_orders WHERE phone = ? AND status = 'done' ORDER BY id DESC LIMIT 30", (c["phone"],), fetch="all"):
+        try:
+            for l in json.loads(r["items"] or "[]"):
+                fav[l["name"]] = fav.get(l["name"], 0) + l.get("qty", 1)
+        except Exception:
+            pass
+    rv = _run("SELECT rating FROM reviews WHERE phone = ? ORDER BY id DESC LIMIT 1", (c["phone"],), fetch="one")
+    return {"phone": c["phone"], "name": c["name"] or "", "name_ok": bool(c.get("name_ok")), "orders": c["orders"], "total": c["total"], "bonus": c["bonus"],
+            "last_order": c["last_order"], "favorites": [k for k, _ in sorted(fav.items(), key=lambda x: -x[1])[:3]], "last_rating": rv["rating"] if rv else None}
+
+
+def guest_prompt(phone: str) -> str:
+    """Что ИИ-оператор должен знать о госте, чтобы отвечать по имени и с уважением."""
+    g = guest_card(phone)
+    out = ["\n\nКАРТОЧКА ГОСТЯ (не пересказывай её гостю целиком):"]
+    if g["name"] and g["name_ok"]:
+        out.append(f"- Гостя зовут {g['name']}. Обращайся по имени и на «Вы» (по-казахски на «Сіз»): например «{g['name']}, здравствуйте!» / «{g['name']}, сәлеметсіз бе!». "
+                   "Имя пиши в начале приветствия, но не в каждом предложении.")
+    elif g["name"]:
+        out.append(f"- В профиле WhatsApp указано «{g['name']}». Если это похоже на настоящее имя — обращайся по нему на «Вы». "
+                   "Если это не имя (эмодзи, ник, «Мама» и т.п.) — в первом ответе вежливо спроси, как к гостю обращаться.")
+    else:
+        out.append("- Имя гостя неизвестно. В первом ответе вежливо спроси, как к нему обращаться (один раз, не настаивай).")
+    if g["orders"]:
+        out.append(f"- Постоянный гость: заказов {g['orders']}, бонусов на счету {g['bonus']:.0f}. Поблагодари за то, что снова с нами (коротко).")
+        if g["favorites"]:
+            out.append("- Обычно заказывает: " + ", ".join(g["favorites"]) + ". Можно предложить это же, если уместно.")
+    else:
+        out.append("- Гость ещё не заказывал — будь особенно приветлив, можно предложить онлайн-меню.")
+    if g["last_rating"] and g["last_rating"] <= 3:
+        out.append(f"- В прошлый раз гость поставил {g['last_rating']}⭐ — будь особенно внимателен.")
+    out.append("- Если гость в этом сообщении назвал своё имя или попросил обращаться иначе, допиши в самом конце ответа отдельной строкой: [ИМЯ: Имя]. "
+               "Эта строка служебная, гость её не увидит.")
+    return "\n".join(out)
 
 
 def _bonus(phone, delta, reason, order_id=None):
@@ -210,6 +267,8 @@ def create_order(d: dict) -> dict:
     if s["min_order"] and q["subtotal"] < s["min_order"]:
         raise ValueError(f"Минимальный заказ — {s['min_order']:.0f} ₸")
     customer(phone, create=True, name=d.get("name") or "", source="онлайн-заказ")
+    if (d.get("name") or "").strip():
+        set_name(phone, d["name"])
     tok, now = secrets.token_urlsafe(8), _now()
     _run("INSERT INTO web_orders(token, created, updated, point, mode, name, phone, address, items, subtotal, discount, delivery, bonus_used, total, promo, pay, comment, status, bonus_earned) "
          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', 0)",

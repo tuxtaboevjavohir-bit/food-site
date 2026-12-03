@@ -8,6 +8,7 @@
   WA_API_VERSION  — версия Graph API (по умолчанию v26.0)
 """
 import hashlib
+import re
 import hmac
 import os
 
@@ -76,10 +77,26 @@ def ai_reply(phone: str) -> str:
     convo = "\n".join(
         f"{'Гость' if m['direction'] == 'in' else 'Кафе'}: {m['text']}" for m in history if m.get("text")
     )
+    import customers
+    g = customers.guest_card(phone)
     if agents.demo_mode():
-        return "Здравствуйте! Спасибо за сообщение, менеджер скоро ответит. (демо-режим)"
-    system = OPERATOR_ROLE + "\n\n" + memory.memory_context()
-    return agents._ask(system, f"Переписка с гостем:\n{convo}\n\nНапиши следующий ответ кафе.", 600)
+        return (f"{g['name']}, здравствуйте! " if g["name"] and g["name_ok"] else "Здравствуйте! ") + "Спасибо за сообщение, менеджер скоро ответит. (демо-режим)"
+    system = OPERATOR_ROLE + "\n\n" + memory.memory_context() + customers.guest_prompt(phone)
+    text = agents._ask(system, f"Переписка с гостем:\n{convo}\n\nНапиши следующий ответ кафе.", 600)
+    return take_name(phone, text)
+
+
+def take_name(phone: str, text: str) -> str:
+    """Вынимает служебную строку [ИМЯ: …], запоминает имя и убирает строку из ответа."""
+    import customers
+    m = re.search(r"\[\s*(?:ИМЯ|АТЫ|NAME)\s*:\s*([^\]\n]{1,40})\]", text, re.I)
+    if m:
+        try:
+            customers.set_name(phone, m.group(1).strip(" .,!"))
+        except Exception:
+            pass
+        text = (text[:m.start()] + text[m.end():]).strip()
+    return text
 
 
 def handle_webhook(payload: dict):
@@ -101,6 +118,11 @@ def handle_webhook(payload: dict):
                 else:
                     text = f"[{mtype}]"
                 memory.wa_add(phone, "in", text, names.get(phone, ""))
+                try:  # каждый, кто написал, попадает в базу клиентов (имя из профиля — пока не подтверждено)
+                    import customers
+                    customers.customer(phone, create=True, name=names.get(phone, ""), source="WhatsApp")
+                except Exception:
+                    pass
                 if autoreply_on() and connected():
                     try:
                         if mtype in ("text", "button", "interactive"):
