@@ -90,6 +90,8 @@ def init_db():
         except Exception:
             pass  # колонка уже есть
     _run(f"CREATE TABLE IF NOT EXISTS photos (id {pk}, img TEXT NOT NULL, created TEXT)")
+    _run(f"CREATE TABLE IF NOT EXISTS cash_ops (id {pk}, day TEXT NOT NULL, kind TEXT NOT NULL, category TEXT NOT NULL, point TEXT, "
+         "amount REAL NOT NULL, note TEXT, monthly INTEGER NOT NULL DEFAULT 0, created TEXT)")
     # один раз: начать персонал с чистого листа (переход на отметку по лицу)
     if not _run("SELECT v FROM settings WHERE k = 'staff_reset_face_v1'", fetch="one"):
         for tbl in ("attendance", "photos", "staff"):
@@ -837,3 +839,113 @@ def purchases_context() -> str:
     t = rep["totals"]
     lines.append(f"- ИТОГО: закуп {t['buy']:,.0f} ₸, оплачено {t['pay']:,.0f} ₸, долг {t['closing']:,.0f} ₸".replace(",", " "))
     return "\n".join(lines)
+
+
+
+# ---------- ДДС: приход / расход ----------
+DDS_OUT = ["Зарплата", "Аренда", "Коммунальные", "Налоги", "Комиссия Kaspi / банк", "Агрегаторы / доставка", "Реклама",
+           "Ремонт и хозтовары", "Упаковка и расходники", "Прочее"]
+DDS_IN = ["Прочий доход", "Возврат от поставщика", "Вложение владельца"]
+
+
+def _cash_clean(d: dict) -> tuple:
+    kind = "in" if d.get("kind") == "in" else "out"
+    amount = float(d.get("amount") or 0)
+    if amount <= 0:
+        raise ValueError("Введите сумму больше нуля")
+    day = (d.get("day") or local_now().date().isoformat())[:10]
+    datetime.strptime(day, "%Y-%m-%d")
+    cat = (d.get("category") or "").strip()[:60] or "Прочее"
+    return day, kind, cat, (d.get("point") or "").strip(), round(amount, 2), (d.get("note") or "").strip()[:200], 1 if d.get("monthly") else 0
+
+
+def cash_add(d: dict):
+    _run("INSERT INTO cash_ops(day, kind, category, point, amount, note, monthly, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+         _cash_clean(d) + (_now(),))
+
+
+def cash_update(oid: int, d: dict):
+    _run("UPDATE cash_ops SET day = ?, kind = ?, category = ?, point = ?, amount = ?, note = ?, monthly = ? WHERE id = ?",
+         _cash_clean(d) + (oid,))
+
+
+def cash_delete(oid: int):
+    _run("DELETE FROM cash_ops WHERE id = ?", (oid,))
+
+
+def _cash_in_range(frm: str, to: str, point: str = "") -> list:
+    """Ручные операции за период; «каждый месяц» повторяются в каждом месяце с месяца начала (тот же день)."""
+    import calendar
+    out = []
+    for r in _run("SELECT * FROM cash_ops WHERE (monthly = 0 AND day >= ? AND day <= ?) OR (monthly = 1 AND day <= ?) ORDER BY day, id",
+                  (frm, to, to), fetch="all"):
+        if point and (r["point"] or "") != point:
+            continue
+        if not r["monthly"]:
+            out.append(dict(r, date=r["day"]))
+            continue
+        d0 = datetime.strptime(r["day"], "%Y-%m-%d").date()
+        a, b = datetime.strptime(frm, "%Y-%m-%d").date(), datetime.strptime(to, "%Y-%m-%d").date()
+        y, m = max((d0.year, d0.month), (a.year, a.month))
+        while (y, m) <= (b.year, b.month):
+            dd = min(d0.day, calendar.monthrange(y, m)[1])
+            day = f"{y:04d}-{m:02d}-{dd:02d}"
+            if frm <= day <= to and day >= r["day"]:
+                out.append(dict(r, date=day))
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def dds_report(frm: str, to: str, point: str, revenue: dict) -> dict:
+    """ДДС за период. revenue = {точка: {дата: сумма}} — выручка Paloma по сменам."""
+    days = {}
+
+    def day(d):
+        return days.setdefault(d, {"date": d, "revenue": 0.0, "in_other": 0.0, "buy": 0.0, "out_other": 0.0})
+    by_point = {}
+    rev_total = 0.0
+    for p, dd in revenue.items():
+        if point and p != point:
+            continue
+        for d, v in dd.items():
+            if frm <= d <= to:
+                day(d)["revenue"] += v
+                rev_total += v
+                by_point.setdefault(p, {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0})["revenue"] += v
+    # закуп из раздела «Закуп»
+    q, args = "SELECT p.day, p.point, p.amount, s.name AS supplier FROM purchases p LEFT JOIN suppliers s ON s.id = p.supplier_id WHERE p.kind = 'buy' AND p.day >= ? AND p.day <= ?", [frm, to]
+    if point:
+        q += " AND p.point = ?"
+        args.append(point)
+    buy_sup = {}
+    buy_total = 0.0
+    for r in _run(q, tuple(args), fetch="all"):
+        day(r["day"])["buy"] += r["amount"]
+        buy_total += r["amount"]
+        buy_sup[r["supplier"] or "?"] = buy_sup.get(r["supplier"] or "?", 0) + r["amount"]
+        by_point.setdefault(r["point"] or "", {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0})["buy"] += r["amount"]
+    # ручные операции
+    ops = _cash_in_range(frm, to, point)
+    cat_out, cat_in = {}, {}
+    for o in ops:
+        if o["kind"] == "out":
+            day(o["date"])["out_other"] += o["amount"]
+            cat_out[o["category"]] = cat_out.get(o["category"], 0) + o["amount"]
+        else:
+            day(o["date"])["in_other"] += o["amount"]
+            cat_in[o["category"]] = cat_in.get(o["category"], 0) + o["amount"]
+        by_point.setdefault(o["point"] or "", {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0})["out" if o["kind"] == "out" else "in"] += o["amount"]
+    inc = rev_total + sum(cat_in.values())
+    exp = buy_total + sum(cat_out.values())
+    for d in days.values():
+        d["net"] = d["revenue"] + d["in_other"] - d["buy"] - d["out_other"]
+    order = {p: i for i, p in enumerate(points())}
+    return {"from": frm, "to": to, "point": point,
+            "income": inc, "expense": exp, "net": inc - exp, "margin": (inc - exp) / inc * 100 if inc else 0.0,
+            "revenue": rev_total, "buy": buy_total,
+            "in_cats": sorted(cat_in.items(), key=lambda x: -x[1]), "out_cats": sorted(cat_out.items(), key=lambda x: -x[1]),
+            "buy_sup": sorted(buy_sup.items(), key=lambda x: -x[1]),
+            "by_point": sorted(([p, v] for p, v in by_point.items()), key=lambda x: order.get(x[0], 99)),
+            "days": sorted(days.values(), key=lambda d: d["date"], reverse=True),
+            "ops": sorted(ops, key=lambda o: (o["date"], o["id"]), reverse=True),
+            "cats_out": DDS_OUT, "cats_in": DDS_IN}

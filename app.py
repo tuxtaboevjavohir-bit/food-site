@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-02.8"
+APP_VERSION = "2026-12-03.1"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -583,6 +583,73 @@ def _period_dates(period: str):
     days, back = {"today": (1, 0), "yesterday": (1, 1), "week": (7, 0), "month": (30, 0)}.get(period, (7, 0))
     end = t - timedelta(days=back)
     return (end - timedelta(days=days - 1)).isoformat(), end.isoformat()
+
+
+# ---------- ДДС ----------
+class CashIn(BaseModel):
+    day: str = ""
+    kind: str = "out"
+    category: str = ""
+    point: str = ""
+    amount: float
+    note: str = ""
+    monthly: bool = False
+
+
+def _dds_range(period: str, frm: str = "", to: str = ""):
+    from datetime import date, timedelta
+    t = memory.local_now().date()
+    if frm and to:
+        return frm[:10], to[:10]
+    if period == "today":
+        return t.isoformat(), t.isoformat()
+    if period == "yesterday":
+        y = t - timedelta(days=1)
+        return y.isoformat(), y.isoformat()
+    if period == "week":
+        return (t - timedelta(days=6)).isoformat(), t.isoformat()
+    if period == "prev_month":
+        last = t.replace(day=1) - timedelta(days=1)
+        return last.replace(day=1).isoformat(), last.isoformat()
+    return t.replace(day=1).isoformat(), t.isoformat()          # этот месяц
+
+
+@app.get("/api/dds")
+def dds_get(period: str = "month", point: str = "", frm: str = "", to: str = ""):
+    a, b = _dds_range(period, frm, to)
+    try:
+        rv = paloma.revenue(a, b)
+        rev = {p: {d: v["total"] for d, v in dd.items()} for p, dd in rv.get("points", {}).items()}
+        errs, on = rv.get("errors", []), rv.get("connected", False)
+    except Exception as e:
+        rev, errs, on = {}, [str(e)], paloma.connected()
+    rep = memory.dds_report(a, b, point, rev)
+    rep.update({"paloma": on, "errors": errs, "points": memory.points()})
+    return rep
+
+
+@app.post("/api/dds/ops")
+def dds_add(body: CashIn):
+    try:
+        memory.cash_add(body.model_dump())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@app.put("/api/dds/ops/{oid}")
+def dds_put(oid: int, body: CashIn):
+    try:
+        memory.cash_update(oid, body.model_dump())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@app.delete("/api/dds/ops/{oid}")
+def dds_del(oid: int):
+    memory.cash_delete(oid)
+    return {"ok": True}
 
 
 @app.get("/api/attendance")
