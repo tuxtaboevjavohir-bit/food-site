@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-03.4"
+APP_VERSION = "2026-12-03.6"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -56,6 +56,10 @@ def healthz():
 memory.init_db()
 import inventory  # noqa: E402
 inventory.init()
+import customers  # noqa: E402
+customers.init()
+_mc = memory.memory_context
+memory.memory_context = lambda: _mc() + customers.crm_context()   # агенты видят и клиентов
 
 # ---------- вход по паролю ----------
 PASSWORD = os.getenv("APP_PASSWORD", "").strip()
@@ -75,7 +79,10 @@ button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;backg
 async def auth(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         _last_seen["t"] = _time.time()
-    if not PASSWORD or request.url.path == "/p" or request.url.path.startswith("/p/api/") or request.url.path == "/face" or request.url.path.startswith("/face/") or request.url.path in ("/login", "/healthz", "/logo.png", "/favicon.png", "/favicon.ico", "/apple-touch-icon.png") or request.url.path.startswith("/webhook/"):
+    path = request.url.path
+    public = (path in ("/p", "/face", "/m", "/r", "/o", "/login", "/healthz", "/logo.png", "/favicon.png", "/favicon.ico", "/apple-touch-icon.png")
+              or path.startswith(("/p/api/", "/face/", "/m/api/", "/o/api/", "/webhook/")))
+    if not PASSWORD or public:
         return await call_next(request)
     if hmac.compare_digest(request.cookies.get("fh_auth", ""), TOKEN):
         return await call_next(request)
@@ -122,7 +129,7 @@ def index():
 
 
 # ---------- файлы 3D-офиса ----------
-STATIC_JS = {"three.module.min.js", "OrbitControls.js", "office3d.js"}
+STATIC_JS = {"three.module.min.js", "OrbitControls.js", "office3d.js", "qrcode.js"}
 
 
 @app.get("/{name}.js")
@@ -585,6 +592,244 @@ def _period_dates(period: str):
     days, back = {"today": (1, 0), "yesterday": (1, 1), "week": (7, 0), "month": (30, 0)}.get(period, (7, 0))
     end = t - timedelta(days=back)
     return (end - timedelta(days=days - 1)).isoformat(), end.isoformat()
+
+
+# ---------- клиенты: онлайн-заказ, бонусы, промокоды, отзывы, рассылка ----------
+class OrderIn(BaseModel):
+    point: str = ""
+    mode: str = "pickup"
+    name: str = ""
+    phone: str = ""
+    address: str = ""
+    items: list = []
+    promo: str = ""
+    use_bonus: bool = False
+    pay: str = "kaspi"
+    comment: str = ""
+
+
+class StatusIn(BaseModel):
+    id: int
+    status: str
+
+
+class ReviewIn(BaseModel):
+    rating: int
+    comment: str = ""
+    point: str = ""
+    phone: str = ""
+    order_id: int = 0
+    token: str = ""
+
+
+class CashierIn(BaseModel):
+    phone: str
+    name: str = ""
+    amount: float = 0
+    redeem: float = 0
+
+
+class CustIn(BaseModel):
+    phone: str
+    name: str = ""
+    note: str = ""
+
+
+class PromoIn(BaseModel):
+    code: str
+    kind: str = "pct"
+    value: float
+    min_sum: float = 0
+    date_from: str = ""
+    date_to: str = ""
+    active: bool = True
+    note: str = ""
+
+
+class TextIn(BaseModel):
+    text: str = ""
+    segment: str = ""
+    goal: str = ""
+
+
+def _ve(fn, *a):
+    try:
+        return fn(*a)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+def _page(name):
+    return FileResponse(BASE / name, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/m")
+def menu_page():
+    return _page("menu.html")
+
+
+@app.get("/r")
+def review_page():
+    return _page("review.html")
+
+
+@app.get("/o")
+def orders_page():
+    return _page("orders.html")
+
+
+@app.get("/m/api/menu")
+def m_menu():
+    return customers.public_menu()
+
+
+@app.post("/m/api/quote")
+def m_quote(body: OrderIn):
+    return customers.quote(body.model_dump())
+
+
+@app.post("/m/api/order")
+def m_order(body: OrderIn):
+    return _ve(customers.create_order, body.model_dump())
+
+
+@app.get("/m/api/order/{oid}")
+def m_order_get(oid: int, t: str = ""):
+    o = customers.order_public(oid, t)
+    if not o:
+        raise HTTPException(404, "Заказ не найден")
+    return o
+
+
+@app.post("/m/api/review")
+def m_review(body: ReviewIn):
+    return _ve(customers.review_add, body.model_dump())
+
+
+@app.get("/o/api/orders")
+def o_orders(request: Request, point: str = ""):
+    _kiosk(request)
+    return {"orders": customers.orders(point, active=False, days=1), "points": memory.points()}
+
+
+@app.post("/o/api/status")
+def o_status(body: StatusIn, request: Request):
+    _kiosk(request)
+    _ve(customers.set_status, body.id, body.status)
+    return {"ok": True}
+
+
+@app.post("/o/api/cashier")
+def o_cashier(body: CashierIn, request: Request):
+    _kiosk(request)
+    return _ve(customers.cashier_bonus, body.model_dump())
+
+
+@app.get("/o/api/customer")
+def o_customer(request: Request, phone: str):
+    _kiosk(request)
+    c = customers.customer(phone)
+    return {"phone": c["phone"], "name": c["name"], "bonus": c["bonus"], "orders": c["orders"]} if c else {"bonus": 0, "orders": 0}
+
+
+@app.get("/api/crm/summary")
+def crm_summary():
+    return customers.summary()
+
+
+@app.get("/api/crm/orders")
+def crm_orders(days: int = 7, point: str = ""):
+    return {"orders": customers.orders(point, days=days)}
+
+
+@app.post("/api/crm/status")
+def crm_status(body: StatusIn):
+    _ve(customers.set_status, body.id, body.status)
+    return {"ok": True}
+
+
+@app.get("/api/crm/customers")
+def crm_customers(segment: str = "", q: str = ""):
+    return customers.customers_list(segment, q)
+
+
+@app.post("/api/crm/customers")
+def crm_customer_save(body: CustIn):
+    _ve(customers.customer_save, body.model_dump())
+    return {"ok": True}
+
+
+@app.post("/api/crm/import")
+def crm_import(body: TextIn):
+    n = customers.import_phones(body.text) if body.text.strip() else 0
+    n += customers.import_whatsapp()
+    return {"added": n}
+
+
+@app.post("/api/crm/cashier")
+def crm_cashier(body: CashierIn):
+    return _ve(customers.cashier_bonus, body.model_dump())
+
+
+@app.get("/api/crm/promos")
+def crm_promos():
+    return {"promos": customers.promos()}
+
+
+@app.post("/api/crm/promos")
+def crm_promo_add(body: PromoIn):
+    _ve(customers.promo_save, body.model_dump())
+    return {"promos": customers.promos()}
+
+
+@app.delete("/api/crm/promos/{pid}")
+def crm_promo_del(pid: int):
+    customers.promo_delete(pid)
+    return {"promos": customers.promos()}
+
+
+@app.get("/api/crm/reviews")
+def crm_reviews(days: int = 60):
+    return customers.reviews(days)
+
+
+@app.post("/api/crm/reviews/{rid}/handle")
+def crm_review_handle(rid: int):
+    customers.review_handle(rid)
+    return customers.reviews()
+
+
+@app.get("/api/crm/settings")
+def crm_settings():
+    return customers.settings()
+
+
+@app.post("/api/crm/settings")
+def crm_settings_save(body: dict):
+    return customers.settings_save(body)
+
+
+@app.get("/api/crm/links")
+def crm_links(request: Request):
+    base = str(request.base_url).rstrip("/")
+    if "onrender.com" in base:
+        base = base.replace("http://", "https://")
+    return {"menu": f"{base}/m", "review": f"{base}/r", "orders": f"{base}/o#k={_kiosk_token(False)}&m=kitchen", "points": memory.points()}
+
+
+@app.post("/api/crm/ai_text")
+def crm_ai_text(body: TextIn):
+    """ИИ пишет короткое сообщение для рассылки выбранной группе клиентов."""
+    seg = {"sleeping": "клиенты, которые давно не заказывали (вернуть их)", "new": "новые клиенты после первого заказа (заказать снова)",
+           "regular": "постоянные клиенты (поблагодарить, удержать)", "vip": "самые ценные клиенты (особое предложение)",
+           "lead": "люди, которые писали, но ещё не заказывали"}.get(body.segment, "все клиенты")
+    if agents.demo_mode():
+        return {"text": "Скучаем по вам! 🌯 Сегодня −15% на любой донер по промокоду BACK15. Закажите онлайн: " + "{menu}"}
+    sys_ = ("Ты маркетолог фастфуда Food house (Казахстан). Пиши одно короткое сообщение для WhatsApp: 2–4 предложения, дружелюбно, "
+            "с одним эмодзи, с конкретным предложением и призывом заказать. Можно использовать {name} — имя клиента и {menu} — ссылку на онлайн-меню. "
+            "Без выдуманных цен. Отвечай только текстом сообщения на языке запроса.")
+    text = agents._ask(sys_ + memory.memory_context()[:6000], f"Кому: {seg}. Цель: {body.goal or 'вернуть клиента и получить заказ'}.", 400)
+    return {"text": text.strip()}
 
 
 # ---------- учёт продуктов: склад → цех → точки → продажи ----------

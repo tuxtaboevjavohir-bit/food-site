@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Food house — заказ онлайн</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff">
+<style>
+  :root{--bg:#f6f7fb;--card:#fff;--txt:#111827;--mute:#6b7280;--line:#eceef3;--acc:#f97316;--acc2:#ea580c;--ok:#16a34a}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding-bottom:110px}
+  header{background:#fff;padding:14px 16px 10px;position:sticky;top:0;z-index:5;box-shadow:0 1px 0 var(--line)}
+  .top{display:flex;align-items:center;gap:10px}.top img{width:40px;height:40px;border-radius:50%}
+  .top b{font-size:19px}.top small{display:block;color:var(--mute);font-size:12px}
+  .lang{margin-left:auto;display:flex;background:#f1f2f6;border-radius:10px;padding:3px}.lang button{border:0;background:none;padding:6px 10px;border-radius:8px;font-weight:700;color:var(--mute)}
+  .lang button.on{background:#fff;color:var(--txt);box-shadow:0 1px 3px #0002}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;color:var(--txt)}
+  .chip.on{border-color:var(--acc);background:#fff7ed;color:var(--acc2)}
+  .seg{display:flex;background:#f1f2f6;border-radius:12px;padding:3px;margin-top:8px}.seg button{flex:1;border:0;background:none;padding:10px;border-radius:10px;font-weight:700;color:var(--mute);font-size:15px}
+  .seg button.on{background:#fff;color:var(--txt);box-shadow:0 1px 3px #0002}
+  .cats{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;position:sticky;top:var(--hh,150px);background:var(--bg);z-index:4;scrollbar-width:none}.cats::-webkit-scrollbar{display:none}
+  .cats a{flex:0 0 auto;text-decoration:none;color:var(--mute);font-weight:600;padding:7px 12px;border-radius:999px;font-size:14px}.cats a.on{background:var(--txt);color:#fff}
+  main{padding:0 16px;max-width:760px;margin:0 auto}
+  h2{font-size:20px;margin:18px 0 8px}
+  .item{background:#fff;border-radius:16px;padding:14px;margin-bottom:10px;display:flex;gap:12px;align-items:center;box-shadow:0 1px 2px #0000000a}
+  .item .i{flex:1;min-width:0}.item b{font-size:16px}.item p{margin:4px 0 0;color:var(--mute);font-size:13px;line-height:1.35}
+  .item .pr{font-weight:800;margin-top:6px;font-size:16px}
+  .qty{display:flex;align-items:center;gap:8px}.qty button{width:36px;height:36px;border-radius:12px;border:0;font-size:22px;font-weight:700;background:#fff7ed;color:var(--acc2)}
+  .qty .add{width:auto;padding:0 14px;font-size:15px;background:var(--acc);color:#fff}.qty span{min-width:18px;text-align:center;font-weight:800}
+  .bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9;max-width:740px;margin:0 auto}
+  .bar button{width:100%;border:0;border-radius:18px;padding:17px 18px;background:var(--acc);color:#fff;font-size:17px;font-weight:800;display:flex;justify-content:space-between;box-shadow:0 10px 30px -10px #ea580c}
+  .sheet{position:fixed;inset:0;background:#0007;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+  .sbox{background:#fff;width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
+  .sbox h3{margin:0 0 12px;font-size:22px;display:flex;justify-content:space-between}.x{border:0;background:#f1f2f6;border-radius:10px;width:36px;height:36px;font-size:18px}
+  .cl{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);gap:10px}
+  .f{width:100%;padding:14px;border-radius:14px;border:1.5px solid var(--line);font-size:16px;margin-top:10px;background:#fff;color:var(--txt)}.f:focus{outline:none;border-color:var(--acc)}
+  .row{display:flex;gap:8px;align-items:center}
+  .sum{margin-top:14px;background:#f8f9fb;border-radius:14px;padding:12px 14px}.sum div{display:flex;justify-content:space-between;padding:3px 0;color:var(--mute)}
+  .sum .t{color:var(--txt);font-weight:800;font-size:19px;border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
+  .go{width:100%;border:0;border-radius:16px;padding:17px;margin-top:14px;background:var(--acc);color:#fff;font-size:18px;font-weight:800}.go:disabled{opacity:.5}
+  .ghost{border:1.5px solid var(--line);background:#fff;color:var(--txt);border-radius:12px;padding:12px 14px;font-weight:700;white-space:nowrap}
+  .err{color:#dc2626;font-size:14px;margin-top:8px}.okc{color:var(--ok)}
+  .bon{display:flex;gap:10px;align-items:center;margin-top:10px;padding:12px;border-radius:14px;background:#f0fdf4;color:#166534;font-weight:600}
+  .st{background:#fff;border-radius:20px;padding:22px;margin:18px 0;text-align:center}
+  .steps{display:flex;justify-content:space-between;margin:18px 0 6px}.steps div{flex:1;text-align:center;font-size:12px;color:var(--mute)}
+  .steps i{display:block;width:34px;height:34px;margin:0 auto 6px;border-radius:50%;background:#f1f2f6;line-height:34px;font-style:normal}
+  .steps .on i{background:var(--acc);color:#fff}.steps .on{color:var(--txt);font-weight:700}
+  .stars{display:flex;justify-content:center;gap:6px;font-size:40px;margin:10px 0}.stars span{cursor:pointer;filter:grayscale(1);opacity:.4}.stars span.on{filter:none;opacity:1}
+  .closed{background:#fef2f2;color:#991b1b;padding:12px 16px;border-radius:14px;margin:12px 0;font-weight:600}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="top"><img src="/logo.png" alt=""><div><b>Food house</b><small id="hello"></small></div><div class="lang"><button data-l="ru">РУС</button><button data-l="kk">ҚАЗ</button></div></div>
+  <div class="chips" id="points"></div>
+  <div class="seg" id="mode"><button data-m="pickup" class="on" data-t="pickup">Самовывоз</button><button data-m="delivery" data-t="delivery">Доставка</button></div>
+</header>
+<nav class="cats" id="cats"></nav>
+<main id="main"><p style="color:var(--mute)">…</p></main>
+<div class="bar" id="bar" hidden><button id="openCart"><span id="barN"></span><span id="barT"></span></button></div>
+<div class="sheet" id="sheet" hidden><div class="sbox" id="sbox"></div></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = v => Math.round(+v || 0).toLocaleString("ru-RU");
+const T = {
+  ru:{pickup:"Самовывоз", delivery:"Доставка", add:"Добавить", cart:"Корзина", order:"Оформить заказ", name:"Ваше имя", phone:"Телефон", address:"Адрес доставки (улица, дом, кв.)",
+      comment:"Комментарий (без лука, позвонить и т.д.)", pay:"Оплата при получении", kaspi:"Kaspi", cash:"Наличные", promo:"Промокод", apply:"Применить", subtotal:"Сумма",
+      discount:"Скидка", deliv:"Доставка", bonus:"Бонусы", total:"Итого", earn:"За заказ начислим", bonuses:"бонусов", useBonus:"Списать бонусы", have:"У вас", send:"Заказать",
+      point:"Точка", empty:"Корзина пуста", minOrder:"Минимальный заказ", closed:"Сейчас онлайн-заказы не принимаются. Позвоните нам:", accepted:"Заказ принят!",
+      s_new:"Принят", s_accepted:"Подтверждён", s_cooking:"Готовится", s_ready:"Готов", s_delivering:"В пути", s_done:"Выдан", s_cancelled:"Отменён",
+      track:"Статус обновляется сам", rate:"Как вам заказ?", thanks:"Спасибо за оценку!", pub:"Будем рады отзыву:", newOrder:"Новый заказ", free:"бесплатно", nomenu:"Меню скоро появится",
+      call:"Позвонить"},
+  kk:{pickup:"Өзі алып кету", delivery:"Жеткізу", add:"Қосу", cart:"Себет", order:"Тапсырыс беру", name:"Атыңыз", phone:"Телефон", address:"Жеткізу мекенжайы (көше, үй, пәтер)",
+      comment:"Түсініктеме (пиязсыз, қоңырау шалу т.б.)", pay:"Алған кезде төлеу", kaspi:"Kaspi", cash:"Қолма-қол", promo:"Промокод", apply:"Қолдану", subtotal:"Сома",
+      discount:"Жеңілдік", deliv:"Жеткізу", bonus:"Бонустар", total:"Барлығы", earn:"Тапсырыс үшін есептейміз", bonuses:"бонус", useBonus:"Бонуспен төлеу", have:"Сізде", send:"Тапсырыс беру",
+      point:"Нүкте", empty:"Себет бос", minOrder:"Ең аз тапсырыс", closed:"Қазір онлайн тапсырыс қабылданбайды. Бізге қоңырау шалыңыз:", accepted:"Тапсырыс қабылданды!",
+      s_new:"Қабылданды", s_accepted:"Расталды", s_cooking:"Дайындалуда", s_ready:"Дайын", s_delivering:"Жолда", s_done:"Берілді", s_cancelled:"Бас тартылды",
+      track:"Мәртебе өзі жаңарады", rate:"Тапсырыс ұнады ма?", thanks:"Бағаңызға рахмет!", pub:"Пікіріңізге қуанамыз:", newOrder:"Жаңа тапсырыс", free:"тегін", nomenu:"Мәзір жақында шығады",
+      call:"Қоңырау шалу"}};
+let L = "ru"; try { L = localStorage.getItem("fh_lang") === "kk" ? "kk" : "ru"; } catch {}
+const t = k => T[L][k] || T.ru[k];
+let M = null, CART = {}, POINT = "", MODE = "pickup", Q = null, PROMO = "", USEB = false;
+const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; localStorage.setItem(k, v); } catch { return ""; } };
+function applyLang(){ document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t)); document.querySelectorAll("[data-l]").forEach(b => b.classList.toggle("on", b.dataset.l === L)); if (M) render(); }
+document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { L = b.dataset.l; mem("fh_lang", L); applyLang(); });
+document.querySelectorAll("#mode button").forEach(b => b.onclick = () => { MODE = b.dataset.m; document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x === b)); });
+
+async function api(url, body){ const r = await fetch(url, {method: body ? "POST" : "GET", headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.detail || r.status); return d; }
+function render(){
+  $("#hello").textContent = M.hello || "";
+  const pts = M.points; if (!POINT || !pts.includes(POINT)) POINT = new URLSearchParams(location.search).get("p") || mem("fh_point") || pts[0];
+  $("#points").innerHTML = pts.map(p => `<button class="chip ${p === POINT ? "on" : ""}" data-p="${esc(p)}">📍 ${esc(p)}</button>`).join("");
+  document.querySelectorAll("#points .chip").forEach(b => b.onclick = () => { POINT = b.dataset.p; mem("fh_point", POINT); render(); });
+  const cats = [...new Set(M.items.map(i => i.category))];
+  $("#cats").innerHTML = cats.map((c, i) => `<a href="#c${i}" class="${i ? "" : "on"}">${esc(c)}</a>`).join("");
+  let h = M.accept ? "" : `<div class="closed">${t("closed")} ${M.phone ? `<a href="tel:${esc(M.phone)}">${esc(M.phone)}</a>` : ""}</div>`;
+  if (!M.items.length) h += `<p style="color:var(--mute)">${t("nomenu")}</p>`;
+  cats.forEach((c, i) => { h += `<h2 id="c${i}">${esc(c)}</h2>` + M.items.filter(x => x.category === c).map(x => `<div class="item"><div class="i"><b>${esc(x.name)}</b>${x.description ? `<p>${esc(x.description)}</p>` : ""}<div class="pr">${fmt(x.price)} ₸</div></div>
+    <div class="qty" data-id="${x.id}">${CART[x.id] ? `<button data-d="-1">−</button><span>${CART[x.id]}</span><button data-d="1">+</button>` : `<button class="add" data-d="1">${t("add")}</button>`}</div></div>`).join(""); });
+  $("#main").innerHTML = h;
+  document.querySelectorAll(".qty button").forEach(b => b.onclick = () => { const id = b.parentNode.dataset.id; CART[id] = Math.max(0, (CART[id] || 0) + +b.dataset.d); if (!CART[id]) delete CART[id]; saveCart(); render(); });
+  const n = Object.values(CART).reduce((a, b) => a + b, 0), s = Object.entries(CART).reduce((a, [id, q]) => a + ((M.items.find(x => x.id == id) || {}).price || 0) * q, 0);
+  $("#bar").hidden = !n || !M.accept; $("#barN").textContent = `${t("cart")} · ${n}`; $("#barT").textContent = `${fmt(s)} ₸ →`;
+  document.documentElement.style.setProperty("--hh", $("#hdr").offsetHeight + "px");
+}
+const saveCart = () => mem("fh_cart", JSON.stringify(CART));
+const cartItems = () => Object.entries(CART).map(([id, qty]) => ({id: +id, qty}));
+function form(){ return {point: POINT, mode: MODE, name: $("#fN")?.value || mem("fh_name"), phone: $("#fP")?.value || mem("fh_phone"), address: $("#fA")?.value || mem("fh_addr"),
+  comment: $("#fC")?.value || "", pay: $("#fPay")?.value || "kaspi", promo: PROMO, use_bonus: USEB, items: cartItems()}; }
+async function requote(){ try { Q = await api("/m/api/quote", form()); } catch { Q = null; } drawSum(); }
+function drawSum(){
+  if (!Q || !$("#sum")) return;
+  $("#sum").innerHTML = `<div><span>${t("subtotal")}</span><span>${fmt(Q.subtotal)} ₸</span></div>${Q.discount ? `<div class="okc"><span>${t("discount")} ${esc(Q.promo)}</span><span>−${fmt(Q.discount)} ₸</span></div>` : ""}
+    ${MODE === "delivery" ? `<div><span>${t("deliv")}</span><span>${Q.delivery ? fmt(Q.delivery) + " ₸" : t("free")}</span></div>` : ""}${Q.bonus_used ? `<div class="okc"><span>${t("bonus")}</span><span>−${fmt(Q.bonus_used)} ₸</span></div>` : ""}
+    <div class="t"><span>${t("total")}</span><span>${fmt(Q.total)} ₸</span></div><div class="okc" style="font-size:13px"><span>🎁 ${t("earn")}</span><span>+${fmt(Q.earn)} ${t("bonuses")}</span></div>`;
+  $("#pmsg").textContent = Q.promo_msg || "";
+  $("#bonBox").hidden = !Q.bonus_have; if (Q.bonus_have) $("#bonTxt").textContent = `${t("have")} ${fmt(Q.bonus_have)} ${t("bonuses")} — ${t("useBonus")}`;
+}
+function openCart(){
+  const lines = cartItems().map(l => ({...l, it: M.items.find(x => x.id === l.id)})).filter(l => l.it);
+  $("#sbox").innerHTML = `<h3>${t("cart")} <button class="x" id="sx">✕</button></h3>
+    ${lines.map(l => `<div class="cl"><div><b>${esc(l.it.name)}</b><div style="color:var(--mute);font-size:13px">${fmt(l.it.price)} ₸</div></div><div class="qty" data-id="${l.id}"><button data-d="-1">−</button><span>${l.qty}</span><button data-d="1">+</button></div></div>`).join("")}
+    <div style="margin-top:6px;color:var(--mute);font-size:14px">📍 ${esc(POINT)} · ${t(MODE)}</div>
+    <input class="f" id="fN" placeholder="${t("name")}" value="${esc(mem("fh_name"))}" autocomplete="name">
+    <input class="f" id="fP" placeholder="${t("phone")} +7 7__ ___ __ __" value="${esc(mem("fh_phone"))}" inputmode="tel" autocomplete="tel">
+    ${MODE === "delivery" ? `<input class="f" id="fA" placeholder="${t("address")}" value="${esc(mem("fh_addr"))}" autocomplete="street-address">` : ""}
+    <input class="f" id="fC" placeholder="${t("comment")}">
+    <select class="f" id="fPay"><option value="kaspi">💳 ${t("pay")}: ${t("kaspi")}</option><option value="cash">💵 ${t("pay")}: ${t("cash")}</option></select>
+    <div class="row"><input class="f" id="fPromo" placeholder="${t("promo")}" value="${esc(PROMO)}" style="text-transform:uppercase"><button class="ghost" id="pGo" style="margin-top:10px">${t("apply")}</button></div><div class="err" id="pmsg"></div>
+    <label class="bon" id="bonBox" hidden><input type="checkbox" id="useB" ${USEB ? "checked" : ""}> <span id="bonTxt"></span></label>
+    <div class="sum" id="sum"></div><div class="err" id="oerr"></div><button class="go" id="send">${t("send")}</button>`;
+  $("#sheet").hidden = false;
+  $("#sx").onclick = () => { $("#sheet").hidden = true; render(); };
+  document.querySelectorAll("#sbox .qty button").forEach(b => b.onclick = () => { const id = b.parentNode.dataset.id; CART[id] = Math.max(0, (CART[id] || 0) + +b.dataset.d); if (!CART[id]) delete CART[id]; saveCart(); if (!Object.keys(CART).length) { $("#sheet").hidden = true; render(); } else openCart(); });
+  $("#pGo").onclick = () => { PROMO = $("#fPromo").value.trim(); requote(); };
+  $("#useB").onchange = e => { USEB = e.target.checked; requote(); };
+  $("#fP").onchange = requote;
+  $("#send").onclick = send;
+  requote();
+}
+$("#openCart").onclick = openCart;
+async function send(){
+  const f = form(); $("#oerr").textContent = "";
+  mem("fh_name", f.name); mem("fh_phone", f.phone); if (f.address) mem("fh_addr", f.address);
+  $("#send").disabled = true;
+  try { const r = await api("/m/api/order", f); CART = {}; saveCart(); PROMO = ""; USEB = false; mem("fh_last", JSON.stringify({id: r.id, t: r.token})); showStatus(r.id, r.token); }
+  catch (e) { $("#oerr").textContent = e.message; $("#send").disabled = false; }
+}
+const STEPS = ["new", "accepted", "cooking", "ready", "done"];
+let stTimer = null;
+async function showStatus(id, tok){
+  $("#bar").hidden = true; $("#sheet").hidden = false;
+  let o; try { o = await api(`/m/api/order/${id}?t=${tok}`); } catch { $("#sheet").hidden = true; return; }
+  const steps = o.mode === "delivery" ? ["new", "accepted", "cooking", "delivering", "done"] : STEPS, idx = steps.indexOf(o.status);
+  $("#sbox").innerHTML = `<h3>${o.status === "new" ? "✅ " + t("accepted") : "№" + o.id} <button class="x" id="sx">✕</button></h3>
+    <div style="color:var(--mute)">№${o.id} · 📍 ${esc(o.point)} · ${t(o.mode)} · <b style="color:var(--txt)">${fmt(o.total)} ₸</b></div>
+    ${o.status === "cancelled" ? `<div class="closed">${t("s_cancelled")}</div>` : `<div class="steps">${steps.map((s, i) => `<div class="${i <= idx ? "on" : ""}"><i>${["📝", "👍", "🔥", o.mode === "delivery" ? "🛵" : "🛍", "✅"][i]}</i>${t("s_" + s)}</div>`).join("")}</div>`}
+    <div style="color:var(--mute);font-size:13px;text-align:center">${o.status === "done" || o.status === "cancelled" ? "" : "⟳ " + t("track")}</div>
+    ${o.items.map(l => `<div class="cl"><span>${esc(l.name)} × ${l.qty}</span><span>${fmt(l.price * l.qty)} ₸</span></div>`).join("")}
+    ${o.status === "done" ? `<div class="st"><b>${t("rate")}</b><div class="stars" id="stars">${[1,2,3,4,5].map(n => `<span data-n="${n}">⭐</span>`).join("")}</div><textarea class="f" id="rv" rows="2" placeholder="${t("comment")}"></textarea><div id="rvOut"></div></div>` : ""}`;
+  $("#sx").onclick = () => { clearTimeout(stTimer); if (["done", "cancelled"].includes(o.status)) mem("fh_last", ""); $("#sheet").hidden = true; render(); };
+  if (o.status === "done") { let rating = 0;
+    document.querySelectorAll("#stars span").forEach(s => s.onclick = async () => { rating = +s.dataset.n; document.querySelectorAll("#stars span").forEach(x => x.classList.toggle("on", +x.dataset.n <= rating));
+      try { const r = await api("/m/api/review", {rating, comment: $("#rv").value, order_id: id, token: tok});
+        $("#rvOut").innerHTML = `<p class="okc"><b>${t("thanks")}</b></p>` + (r.ask_public && (r.gis || r.google) ? `<p>${t("pub")}</p><div class="row" style="justify-content:center">${r.gis ? `<a class="ghost" href="${esc(r.gis)}" target="_blank">2ГИС</a>` : ""}${r.google ? `<a class="ghost" href="${esc(r.google)}" target="_blank">Google</a>` : ""}</div>` : "");
+        mem("fh_last", ""); } catch {} }); }
+  clearTimeout(stTimer); if (!["done", "cancelled"].includes(o.status)) stTimer = setTimeout(() => showStatus(id, tok), 15000);
+}
+(async () => {
+  try { CART = JSON.parse(mem("fh_cart") || "{}"); } catch { CART = {}; }
+  applyLang();
+  try { M = await api("/m/api/menu"); } catch (e) { $("#main").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const ids = new Set(M.items.map(i => String(i.id))); Object.keys(CART).forEach(k => { if (!ids.has(k)) delete CART[k]; });
+  render();
+  const last = (() => { try { return JSON.parse(mem("fh_last") || "null"); } catch { return null; } })();
+  if (last && last.id) showStatus(last.id, last.t);
+})();
+</script>
+</body>
+</html>

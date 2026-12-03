@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food house — отзыв</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#f6f7fb;color:#111827;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:18px}
+  .b{background:#fff;border-radius:22px;padding:24px;width:min(440px,100%);text-align:center;box-shadow:0 10px 40px #0001}
+  img{width:64px;height:64px;border-radius:50%}h1{font-size:24px;margin:10px 0 4px}p{color:#6b7280;margin:6px 0}
+  .stars{display:flex;justify-content:center;gap:8px;font-size:44px;margin:16px 0}.stars span{cursor:pointer;filter:grayscale(1);opacity:.35;transition:transform .1s}.stars span.on{filter:none;opacity:1;transform:scale(1.08)}
+  textarea,input,select{width:100%;padding:14px;border-radius:14px;border:1.5px solid #eceef3;font-size:16px;margin-top:10px;font-family:inherit}
+  button{width:100%;border:0;border-radius:16px;padding:16px;margin-top:14px;background:#f97316;color:#fff;font-size:18px;font-weight:800}button:disabled{opacity:.5}
+  a.l{display:inline-block;margin:6px;padding:12px 18px;border-radius:12px;border:1.5px solid #eceef3;color:#111827;text-decoration:none;font-weight:700}
+  .lang{display:flex;justify-content:center;gap:6px;margin-top:14px}.lang a{color:#6b7280;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="b" id="b">
+  <img src="/logo.png" alt=""><h1 id="h"></h1><p id="s"></p>
+  <div class="stars" id="stars"></div>
+  <select id="pt"></select>
+  <textarea id="c" rows="3"></textarea>
+  <input id="ph" inputmode="tel">
+  <button id="go" disabled></button>
+  <div class="lang"><a data-l="ru">РУС</a> · <a data-l="kk">ҚАЗ</a></div>
+</div>
+<script>
+const T = {ru:{h:"Как вам Food house?", s:"Ваша оценка помогает нам стать лучше", c:"Что понравилось или что исправить?", ph:"Телефон (необязательно — чтобы мы ответили)", go:"Отправить",
+  ok:"Спасибо за отзыв! 🙏", bad:"Нам очень жаль. Мы свяжемся с вами и всё исправим.", pub:"Будем благодарны за отзыв:"},
+  kk:{h:"Food house ұнады ма?", s:"Бағаңыз бізге жақсаруға көмектеседі", c:"Не ұнады немесе нені түзету керек?", ph:"Телефон (міндетті емес — жауап беру үшін)", go:"Жіберу",
+  ok:"Пікіріңізге рахмет! 🙏", bad:"Кешіріңіз. Біз сізбен хабарласып, бәрін түзетеміз.", pub:"Пікір қалдырсаңыз, қуанамыз:"}};
+let L = "ru"; try { L = localStorage.getItem("fh_lang") === "kk" ? "kk" : "ru"; } catch {}
+const $ = s => document.querySelector(s), t = k => T[L][k], esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let rating = 0;
+function lang(){ $("#h").textContent = t("h"); $("#s").textContent = t("s"); $("#c").placeholder = t("c"); $("#ph").placeholder = t("ph"); $("#go").textContent = t("go"); }
+document.querySelectorAll("[data-l]").forEach(a => a.onclick = () => { L = a.dataset.l; try { localStorage.setItem("fh_lang", L); } catch {} lang(); });
+$("#stars").innerHTML = [1,2,3,4,5].map(n => `<span data-n="${n}">⭐</span>`).join("");
+document.querySelectorAll("#stars span").forEach(s => s.onclick = () => { rating = +s.dataset.n; document.querySelectorAll("#stars span").forEach(x => x.classList.toggle("on", +x.dataset.n <= rating)); $("#go").disabled = false; });
+const p0 = new URLSearchParams(location.search).get("p") || "";
+fetch("/m/api/menu").then(r => r.json()).then(m => { $("#pt").innerHTML = m.points.map(p => `<option ${p === p0 ? "selected" : ""}>${esc(p)}</option>`).join(""); if (p0) $("#pt").style.display = "none"; });
+$("#go").onclick = async () => {
+  $("#go").disabled = true;
+  const r = await (await fetch("/m/api/review", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({rating, comment: $("#c").value, phone: $("#ph").value, point: $("#pt").value})})).json();
+  $("#b").innerHTML = `<img src="/logo.png" alt=""><h1>${rating >= 4 ? t("ok") : t("bad")}</h1>` + (r.ask_public && (r.gis || r.google) ? `<p>${t("pub")}</p>${r.gis ? `<a class="l" href="${esc(r.gis)}" target="_blank">2ГИС</a>` : ""}${r.google ? `<a class="l" href="${esc(r.google)}" target="_blank">Google</a>` : ""}` : "");
+};
+lang();
+</script>
+</body>
+</html>

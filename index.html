@@ -230,6 +230,10 @@
   .rcard{padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
   .mute{color:var(--mute)}
   .supadd{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .qrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}.qrcard{display:flex;gap:14px;align-items:flex-start}
+  .qr{background:#fff;border-radius:10px;padding:4px;flex:0 0 auto;line-height:0}.qr svg{width:120px;height:120px}
+  .setrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}.setrow .dinp{max-width:320px;flex:1}
+  .mute{color:var(--mute)}
   .suprow{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
   .suprow span{flex:1}
 </style>
@@ -246,6 +250,7 @@
     <button data-tab="buy" data-i18n="tab_buy">Закуп</button>
     <button data-tab="dds" data-i18n="tab_dds">ДДС</button>
     <button data-tab="staff" data-i18n="tab_staff">Персонал</button>
+    <button data-tab="crm"><span data-i18n="tab_crm">Клиенты</span><span id="crmBadge"></span></button>
     <button data-tab="wa">WhatsApp</button>
     <button data-tab="menu" data-i18n="tab_menu">Меню</button>
     <button data-tab="mem" data-i18n="tab_mem">Память</button>
@@ -386,6 +391,10 @@
   </section>
 
   <!-- WHATSAPP -->
+  <section id="crm" class="tab">
+    <div class="seg" id="crmTabs" style="flex-wrap:wrap;margin-bottom:12px"><button data-v="sum" class="on" data-i18n="cr_t_sum">Главное</button><button data-v="orders" data-i18n="cr_t_orders">Онлайн-заказы</button><button data-v="cust" data-i18n="cr_t_cust">База клиентов</button><button data-v="mail" data-i18n="cr_t_mail">Рассылка</button><button data-v="rev" data-i18n="cr_t_rev">Отзывы</button><button data-v="promo" data-i18n="cr_t_promo">Промокоды</button><button data-v="set" data-i18n="cr_t_set">Настройки</button></div>
+    <div id="crmBox"></div>
+  </section>
   <section id="wa" class="tab">
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:14px">
       <h2 style="margin:0" data-i18n="wa_h">Переписка с гостями</h2>
@@ -489,6 +498,7 @@ document.querySelectorAll("nav button[data-tab]").forEach(b => b.onclick = () =>
   if (b.dataset.tab === "stock") loadStock();
   if (b.dataset.tab === "buy") loadBuy();
   if (b.dataset.tab === "dds") loadDds();
+  if (b.dataset.tab === "crm") loadCrm();
   if (b.dataset.tab === "staff") loadStaffTab();
   if (b.dataset.tab === "wa") loadWA();
   if (b.dataset.tab === "mem") loadFacts();
@@ -555,6 +565,23 @@ const I18N = {
     iv_nocards:"Пока нет техкарт. Начните с самых продаваемых блюд.", iv_del_q:"Удалить?", iv_fc:"Фудкост", iv_shipped:"Отгружено", iv_need:"Ушло по продажам", iv_left:"Остаток (расчёт)",
     iv_cntdiff:"Пересчёт", iv_noctl:"Нет отгрузок и продаж по техкартам за период.", iv_nocard:"Блюда без техкарты", iv_dishcost:"Себестоимость блюд", iv_sold:"Продано",
     iv_ctl_hint:"«Ушло по продажам» = продажи из Paloma × техкарты. Продажи за закрытые дни сами списываются с остатка точки. Пересчёт показывает настоящую недостачу.",
+    cr_t_sum:"Главное", cr_t_orders:"Онлайн-заказы", cr_t_cust:"База клиентов", cr_t_mail:"Рассылка", cr_t_rev:"Отзывы", cr_t_promo:"Промокоды", cr_t_set:"Настройки", tab_crm:"Клиенты",
+    cr_all:"Все", cr_new:"Новые", cr_regular:"Постоянные", cr_sleeping:"Давно не заказывали", cr_lead:"Писали, не заказывали", cr_print:"Печать QR",
+    cr_ord_today:"Заказов сегодня", cr_sum_today:"Сумма онлайн сегодня", cr_active:"Ждут выполнения", cr_customers:"Клиентов в базе", cr_bad:"Плохие отзывы",
+    cr_l_menu:"Онлайн-меню", cr_l_menu_h:"Клиенты заказывают сами, без комиссий агрегаторов. Ставьте QR на столы, пакеты, в Instagram.",
+    cr_l_rev:"Отзыв", cr_l_rev_h:"QR на кассе: 4–5 ⭐ отправляем в 2GIS/Google, 1–3 ⭐ — только вам.",
+    cr_l_ord:"Экран заказов для точки", cr_l_ord_h:"Откройте на планшете кассы: новые заказы со звуком и бонусы на кассе. Не пересылайте чужим.",
+    cr_client:"Клиент", cr_items:"Состав", cr_status:"Статус", cr_no_orders:"Онлайн-заказов пока нет", cr_search:"имя или телефон", cr_import:"Импорт",
+    cr_group:"Группа", cr_orders:"Заказы", cr_spent:"Потратил", cr_last:"Последний", cr_no_cust:"Клиентов пока нет",
+    cr_import_h:"Вставьте номера телефонов (по одному в строке, можно с именем). Клиенты из WhatsApp добавятся сами.", cr_import_go:"Добавить",
+    cr_mail_h:"Выберите группу → ИИ напишет текст → нажимайте «Отправить», WhatsApp откроется с готовым сообщением.",
+    cr_goal:"Цель (необязательно): например, −15% на донер в будни", cr_ai:"Написать ИИ", cr_vars:"{name} — имя клиента, {menu} — ссылка на онлайн-меню",
+    cr_recipients:"Кому", cr_copy_nums:"Скопировать номера", cr_send:"Отправить", cr_rev_n:"отзывов", cr_no_rev:"Отзывов пока нет", cr_handled:"Решено",
+    cr_code:"Код, напр. BACK15", cr_value:"Скидка", cr_min:"Мин. сумма", cr_promo_h:"Даты — необязательно. Клиент вводит код при онлайн-заказе.",
+    cr_from:"от", cr_until:"до", cr_uses:"использований", cr_no_promo:"Промокодов пока нет",
+    cr_accept:"Принимать онлайн-заказы", cr_bonus_pct:"Бонус с заказа, %", cr_bonus_max:"Бонусами можно оплатить до, %", cr_fee:"Доставка, ₸", cr_free_from:"Бесплатная доставка от, ₸",
+    cr_min_order:"Минимальный заказ, ₸", cr_sleep_days:"«Давно не заказывали» через, дней", cr_phone:"Телефон для клиентов", cr_hello:"Приветствие в меню",
+    cr_gis:"Ссылка на отзывы 2GIS", cr_google:"Ссылка на отзывы Google", dd_bonus:"Бонусы",
     sh_checks:"чеков", sh_total:"Все точки", sh_share:"доля выручки",
     tab_buy:"Закуп", buy_h:"Закуп и оплаты поставщикам", b_pdf:"📄 Скачать PDF", b_new:"Новая запись", b_edit:"Изменить запись", b_k_buy:"📦 Закуп", b_k_pay:"💳 Оплата",
     b_amt:"Сумма, ₸", b_note:"Комментарий (накладная, что привезли)", b_hint:"«Закуп» — сколько привёз поставщик (долг растёт). «Оплата» — сколько вы ему заплатили (долг уменьшается).",
@@ -672,6 +699,23 @@ const I18N = {
     iv_nocards:"Әзірге техкарта жоқ. Ең көп сатылатын тағамдардан бастаңыз.", iv_del_q:"Өшіру керек пе?", iv_fc:"Фудкост", iv_shipped:"Жөнелтілді", iv_need:"Сатылымға кетті", iv_left:"Қалдық (есеп)",
     iv_cntdiff:"Қайта санау", iv_noctl:"Кезеңде жөнелту мен техкарта бойынша сатылым жоқ.", iv_nocard:"Техкартасыз тағамдар", iv_dishcost:"Тағамдардың өзіндік құны", iv_sold:"Сатылды",
     iv_ctl_hint:"«Сатылымға кетті» = Paloma сатылымы × техкарталар. Жабық күндердің сатылымы нүкте қалдығынан өзі шегеріледі. Қайта санау нақты жетіспеушілікті көрсетеді.",
+    cr_t_sum:"Басты", cr_t_orders:"Онлайн тапсырыстар", cr_t_cust:"Клиенттер базасы", cr_t_mail:"Хабарлама тарату", cr_t_rev:"Пікірлер", cr_t_promo:"Промокодтар", cr_t_set:"Баптаулар", tab_crm:"Клиенттер",
+    cr_all:"Барлығы", cr_new:"Жаңа", cr_regular:"Тұрақты", cr_sleeping:"Көптен бері алмаған", cr_lead:"Жазған, алмаған", cr_print:"QR басып шығару",
+    cr_ord_today:"Бүгін тапсырыс", cr_sum_today:"Бүгін онлайн сома", cr_active:"Орындалуды күтуде", cr_customers:"Базадағы клиенттер", cr_bad:"Жаман пікірлер",
+    cr_l_menu:"Онлайн мәзір", cr_l_menu_h:"Клиенттер өздері тапсырыс береді, агрегатор комиссиясыз. QR-ды үстелге, пакетке, Instagram-ға қойыңыз.",
+    cr_l_rev:"Пікір", cr_l_rev_h:"Кассадағы QR: 4–5 ⭐ 2GIS/Google-ға, 1–3 ⭐ — тек сізге.",
+    cr_l_ord:"Нүктеге арналған тапсырыс экраны", cr_l_ord_h:"Касса планшетінде ашыңыз: жаңа тапсырыстар дыбыспен және кассадағы бонустар. Бөгдеге жібермеңіз.",
+    cr_client:"Клиент", cr_items:"Құрамы", cr_status:"Күйі", cr_no_orders:"Онлайн тапсырыс әзірге жоқ", cr_search:"аты немесе телефон", cr_import:"Импорт",
+    cr_group:"Топ", cr_orders:"Тапсырыстар", cr_spent:"Жұмсаған", cr_last:"Соңғы", cr_no_cust:"Клиенттер әзірге жоқ",
+    cr_import_h:"Телефон нөмірлерін қойыңыз (әр жолға біреу, атымен болады). WhatsApp клиенттері өзі қосылады.", cr_import_go:"Қосу",
+    cr_mail_h:"Топты таңдаңыз → ЖИ мәтін жазады → «Жіберу» басыңыз, WhatsApp дайын хабармен ашылады.",
+    cr_goal:"Мақсат (міндетті емес): мысалы, жұмыс күндері донерге −15%", cr_ai:"ЖИ жазсын", cr_vars:"{name} — клиент аты, {menu} — онлайн мәзір сілтемесі",
+    cr_recipients:"Кімге", cr_copy_nums:"Нөмірлерді көшіру", cr_send:"Жіберу", cr_rev_n:"пікір", cr_no_rev:"Пікір әзірге жоқ", cr_handled:"Шешілді",
+    cr_code:"Код, мыс. BACK15", cr_value:"Жеңілдік", cr_min:"Мин. сома", cr_promo_h:"Күндер міндетті емес. Клиент кодты онлайн тапсырыста енгізеді.",
+    cr_from:"бастап", cr_until:"дейін", cr_uses:"қолданылды", cr_no_promo:"Промокод әзірге жоқ",
+    cr_accept:"Онлайн тапсырыс қабылдау", cr_bonus_pct:"Тапсырыстан бонус, %", cr_bonus_max:"Бонуспен төлеуге болады, % дейін", cr_fee:"Жеткізу, ₸", cr_free_from:"Тегін жеткізу, ₸ бастап",
+    cr_min_order:"Ең аз тапсырыс, ₸", cr_sleep_days:"«Көптен бері алмаған», күннен кейін", cr_phone:"Клиенттерге телефон", cr_hello:"Мәзірдегі сәлемдесу",
+    cr_gis:"2GIS пікір сілтемесі", cr_google:"Google пікір сілтемесі", dd_bonus:"Бонустар",
     sh_checks:"чек", sh_total:"Барлық нүктелер", sh_share:"түсім үлесі",
     tab_buy:"Сатып алу", buy_h:"Жеткізушілерден сатып алу және төлемдер", b_pdf:"📄 PDF жүктеу", b_new:"Жаңа жазба", b_edit:"Жазбаны өзгерту", b_k_buy:"📦 Сатып алу", b_k_pay:"💳 Төлем",
     b_amt:"Сома, ₸", b_note:"Түсініктеме (жүкқұжат, не әкелді)", b_hint:"«Сатып алу» — жеткізуші қанша әкелді (қарыз өседі). «Төлем» — сіз қанша төледіңіз (қарыз азаяды).",
@@ -747,7 +791,7 @@ function applyLang(){
     OFFICE.setNames(NAME);
   if (INFO) setBadge();
   const on = document.querySelector("nav button.on[data-tab]")?.dataset.tab;
-  if (on === "menu") loadMenu(); if (on === "hist") loadHistory(); if (on === "sales") refreshMain(); if (on === "wa") loadWA(); if (on === "stock") loadStock(); if (on === "staff") loadStaffTab(); if (on === "buy") loadBuy(); if (on === "dds") loadDds();
+  if (on === "menu") loadMenu(); if (on === "hist") loadHistory(); if (on === "sales") refreshMain(); if (on === "wa") loadWA(); if (on === "stock") loadStock(); if (on === "staff") loadStaffTab(); if (on === "buy") loadBuy(); if (on === "dds") loadDds(); if (on === "crm") loadCrm();
 }
 document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => {
   LANG = b.dataset.lang; try { localStorage.setItem("fh_lang", LANG); } catch {} applyLang();
@@ -1762,7 +1806,108 @@ async function loadHistory(){
   applyLang();
   await officeReady; OFFICE.setNames(NAME);
 })();
+// ---------- клиенты: онлайн-заказы, база, рассылка, отзывы, промокоды, настройки ----------
+let CRM = {tab: "sum", seg: "all", q: "", links: null, cust: null, sum: null};
+const CST = {new: "🆕 Новый", accepted: "👍 Принят", cooking: "🔥 Готовится", ready: "🛍 Готов", delivering: "🛵 В пути", done: "✅ Выдан", cancelled: "✖ Отменён"};
+const SEGN = () => ({all: t("cr_all"), new: t("cr_new"), regular: t("cr_regular"), sleeping: t("cr_sleeping"), vip: "VIP", lead: t("cr_lead")});
+document.querySelectorAll("#crmTabs button").forEach(b => b.onclick = () => { CRM.tab = b.dataset.v; document.querySelectorAll("#crmTabs button").forEach(x => x.classList.toggle("on", x === b)); loadCrm(); });
+function qrSvg(url, size = 4){ try { const q = qrcode(0, "M"); q.addData(url); q.make(); return q.createSvgTag({cellSize: size, margin: 2}); } catch { return ""; } }
+async function loadCrm(){
+  const box = $("#crmBox"); box.innerHTML = `<small>${t("loading")}</small>`;
+  try {
+    if (!CRM.links) CRM.links = await bApi("/api/crm/links");
+    CRM.sum = await bApi("/api/crm/summary");
+    $("#crmBadge").textContent = CRM.sum.active || CRM.sum.bad_reviews ? ` ${CRM.sum.active ? "🆕" + CRM.sum.active : ""}${CRM.sum.bad_reviews ? " ⚠️" + CRM.sum.bad_reviews : ""}` : "";
+    await ({sum: crmSum, orders: crmOrders, cust: crmCust, mail: crmMail, rev: crmRev, promo: crmPromo, set: crmSet}[CRM.tab])(box);
+  } catch (e) { box.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+async function crmBadge(){ try { const s = await bApi("/api/crm/summary"); $("#crmBadge").textContent = s.active || s.bad_reviews ? ` ${s.active ? "🆕" + s.active : ""}${s.bad_reviews ? " ⚠️" + s.bad_reviews : ""}` : ""; } catch {} }
+setTimeout(crmBadge, 3000); setInterval(crmBadge, 60000);
+async function crmSum(box){
+  const s = CRM.sum, c = s.customers, L = CRM.links;
+  const link = (title, hint, url, key) => `<div class="card qrcard"><div class="qr">${qrSvg(url)}</div><div><b>${title}</b><p class="mute" style="margin:4px 0 8px">${hint}</p>
+    <a href="${esc(url)}" target="_blank" style="color:#67e8f9;word-break:break-all">${esc(url.split("#")[0])}</a>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="copy" style="float:none" data-cp="${key}">${t("fc_copy")}</button><button class="copy" style="float:none" data-wa="${key}">🟢 WhatsApp</button><button class="copy" style="float:none" data-pr="${key}">🖨 ${t("cr_print")}</button></div></div></div>`;
+  box.innerHTML = `<div class="kpis"><div class="kpi"><small>${t("cr_ord_today")}</small><b>${s.orders_today}</b></div><div class="kpi"><small>${t("cr_sum_today")}</small><b class="kpay">${fmt(s.sum_today)} ₸</b></div>
+      <div class="kpi"><small>${t("cr_active")}</small><b class="${s.active ? "pos" : ""}">${s.active}</b></div><div class="kpi"><small>${t("cr_customers")}</small><b>${c.all}</b></div>
+      <div class="kpi"><small>${t("cr_sleeping")}</small><b>${c.sleeping}</b></div><div class="kpi"><small>${t("cr_bad")}</small><b class="${s.bad_reviews ? "pos" : ""}">${s.bad_reviews}</b></div></div>
+    <div class="qrgrid">${link("🛒 " + t("cr_l_menu"), t("cr_l_menu_h"), L.menu, "menu")}${link("⭐ " + t("cr_l_rev"), t("cr_l_rev_h"), L.review, "review")}${link("🧾 " + t("cr_l_ord"), t("cr_l_ord_h"), L.orders, "orders")}</div>`;
+  document.querySelectorAll("[data-cp]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(L[b.dataset.cp]); b.textContent = t("copied"); } catch { prompt("", L[b.dataset.cp]); } });
+  document.querySelectorAll("[data-wa]").forEach(b => b.onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(L[b.dataset.wa]), "_blank"));
+  document.querySelectorAll("[data-pr]").forEach(b => b.onclick = () => { const u = L[b.dataset.pr], w = window.open("", "_blank");
+    w.document.write(`<html><head><title>QR</title></head><body style="font-family:sans-serif;text-align:center;padding:40px"><img src="/logo.png" style="width:90px;border-radius:50%"><h1>Food house</h1>
+      <h2>${b.dataset.pr === "review" ? "Оцените нас ⭐ · Бізді бағалаңыз" : "Закажите онлайн 🛒 · Онлайн тапсырыс"}</h2><div style="width:320px;margin:20px auto">${qrSvg(u, 10).replace("<svg", '<svg style="width:100%;height:auto"')}</div>
+      <p style="font-size:18px">${b.dataset.pr === "review" ? "Наведите камеру телефона" : "Без комиссий · бонусы за каждый заказ"}</p><script>setTimeout(()=>print(),400)<\/script></body></html>`); w.document.close(); });
+}
+async function crmOrders(box){
+  const d = await bApi("/api/crm/orders?days=7");
+  box.innerHTML = `<div class="card"><h3>🧾 ${t("cr_t_orders")} <small>(${d.orders.length})</small></h3>${d.orders.length ? `<div class="md" style="overflow-x:auto"><table><tr><th>№</th><th>${t("date")}</th><th>${t("point")}</th><th>${t("cr_client")}</th><th>${t("cr_items")}</th><th style="text-align:right">${t("dd_in")}</th><th>${t("cr_status")}</th></tr>
+    ${d.orders.map(o => `<tr><td><b>${o.id}</b></td><td>${dmy(o.created.slice(0, 10)).slice(0, 5)} ${o.created.slice(11, 16)}</td><td>${esc(o.point)}<br><small>${o.mode === "delivery" ? "🛵" : "🛍"}</small></td>
+      <td>${esc(o.name || "")}<br><small><a href="tel:+${esc(o.phone)}" style="color:#67e8f9">+${esc(o.phone)}</a></small></td><td><small>${o.items.map(l => `${l.qty}× ${esc(l.name)}`).join(", ")}</small></td>
+      <td style="text-align:right"><b>${fmt(o.total)} ₸</b></td><td><select class="dinp" data-os="${o.id}" ${["done", "cancelled"].includes(o.status) ? "disabled" : ""}>${Object.entries(CST).map(([k, v]) => `<option value="${k}" ${k === o.status ? "selected" : ""}>${v}</option>`).join("")}</select></td></tr>`).join("")}</table></div>` : `<small>${t("cr_no_orders")}</small>`}</div>`;
+  document.querySelectorAll("[data-os]").forEach(s => s.onchange = async () => { try { await bApi("/api/crm/status", "POST", {id: +s.dataset.os, status: s.value}); } catch (e) { alert(e.message); } loadCrm(); });
+}
+async function crmCust(box){
+  const d = await bApi(`/api/crm/customers?segment=${CRM.seg}&q=${encodeURIComponent(CRM.q)}`), S = SEGN();
+  box.innerHTML = `<div class="seg" style="flex-wrap:wrap;margin-bottom:10px">${Object.keys(S).map(k => `<button data-sg="${k}" class="${CRM.seg === k ? "on" : ""}">${S[k]} (${d.counts[k] ?? 0})</button>`).join("")}</div>
+    <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><input class="dinp" id="cq" placeholder="🔍 ${t("cr_search")}" value="${esc(CRM.q)}" style="flex:1"><button class="copy" style="float:none" id="cImp">📥 ${t("cr_import")}</button></div>
+    <div class="card">${d.customers.length ? `<div class="md" style="overflow-x:auto"><table><tr><th>${t("cr_client")}</th><th>${t("cr_group")}</th><th>${t("cr_orders")}</th><th>${t("cr_spent")}</th><th>${t("dd_bonus") || "Бонусы"}</th><th>${t("cr_last")}</th><th></th></tr>
+      ${d.customers.map(c => `<tr><td><b>${esc(c.name || "—")}</b><br><small>+${esc(c.phone)}</small></td><td>${S[c.segment]}${c.vip ? " 👑" : ""}</td><td>${c.orders}</td><td>${fmt(c.total)} ₸</td><td>${fmt(c.bonus)}</td>
+        <td><small>${c.last_order ? dmy(c.last_order.slice(0, 10)) : "—"}</small></td><td><a class="copy" style="float:none;text-decoration:none" href="https://wa.me/${esc(c.phone)}" target="_blank">🟢</a></td></tr>`).join("")}</table></div>` : `<small>${t("cr_no_cust")}</small>`}</div>
+    <div class="card" id="impBox" hidden><h3>📥 ${t("cr_import")}</h3><p class="mute">${t("cr_import_h")}</p><textarea class="dinp" id="impT" rows="5" style="width:100%"></textarea><button class="main" id="impGo" style="margin-top:8px;padding:10px 20px">${t("cr_import_go")}</button><span id="impOut"></span></div>`;
+  document.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => { CRM.seg = b.dataset.sg; loadCrm(); });
+  $("#cq").onkeydown = e => { if (e.key === "Enter") { CRM.q = $("#cq").value; loadCrm(); } };
+  $("#cImp").onclick = () => { $("#impBox").hidden = false; $("#impT").focus(); };
+  $("#impGo").onclick = async () => { const r = await bApi("/api/crm/import", "POST", {text: $("#impT").value}); $("#impOut").textContent = ` ✅ +${r.added}`; setTimeout(loadCrm, 1200); };
+}
+async function crmMail(box){
+  const S = SEGN(), seg = CRM.mailSeg || "sleeping";
+  const d = await bApi(`/api/crm/customers?segment=${seg}`);
+  box.innerHTML = `<div class="card"><h3>📣 ${t("cr_t_mail")}</h3><p class="mute">${t("cr_mail_h")}</p>
+    <div class="seg" style="flex-wrap:wrap;margin-bottom:10px">${["sleeping", "new", "regular", "vip", "lead", "all"].map(k => `<button data-ms="${k}" class="${seg === k ? "on" : ""}">${S[k]} (${d.counts[k] ?? 0})</button>`).join("")}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><input class="dinp" id="mGoal" placeholder="${t("cr_goal")}" style="flex:1"><button class="main" id="mAi" style="padding:10px 18px">✨ ${t("cr_ai")}</button></div>
+    <textarea class="dinp" id="mText" rows="4" style="width:100%;margin-top:8px">${esc(CRM.mailText || "")}</textarea><small class="mute">${t("cr_vars")}</small></div>
+    <div class="card"><h3>${t("cr_recipients")} (${d.customers.length}) <button class="copy" id="mNums">📋 ${t("cr_copy_nums")}</button></h3>
+    ${d.customers.length ? d.customers.map(c => `<div class="suprow"><span><b>${esc(c.name || "—")}</b> <small>+${esc(c.phone)} · ${c.orders} ${t("cr_orders").toLowerCase()}</small></span><button class="main" style="padding:6px 12px" data-send="${esc(c.phone)}" data-nm="${esc(c.name || "")}">🟢 ${t("cr_send")}</button></div>`).join("") : `<small>${t("cr_no_cust")}</small>`}</div>`;
+  document.querySelectorAll("[data-ms]").forEach(b => b.onclick = () => { CRM.mailSeg = b.dataset.ms; CRM.mailText = $("#mText").value; loadCrm(); });
+  $("#mText").oninput = () => CRM.mailText = $("#mText").value;
+  $("#mAi").onclick = async () => { $("#mAi").disabled = true; try { const r = await bApi("/api/crm/ai_text", "POST", {segment: seg, goal: $("#mGoal").value}); $("#mText").value = CRM.mailText = r.text; } catch (e) { alert(e.message); } $("#mAi").disabled = false; };
+  $("#mNums").onclick = async () => { const nums = d.customers.map(c => "+" + c.phone).join("\n"); try { await navigator.clipboard.writeText(nums); $("#mNums").textContent = t("copied"); } catch { prompt("", nums); } };
+  document.querySelectorAll("[data-send]").forEach(b => b.onclick = () => { const txt = ($("#mText").value || "").replaceAll("{name}", b.dataset.nm || "").replaceAll("{menu}", CRM.links.menu);
+    window.open(`https://wa.me/${b.dataset.send}?text=${encodeURIComponent(txt)}`, "_blank"); b.textContent = "✓"; b.disabled = true; });
+}
+async function crmRev(box){
+  const d = await bApi("/api/crm/reviews");
+  box.innerHTML = `<div class="kpis">${Object.entries(d.by_point).map(([p, v]) => `<div class="kpi"><small>📍 ${esc(p || "—")}</small><b>${v.avg.toFixed(1)} ⭐</b><small>${v.n} ${t("cr_rev_n")}</small></div>`).join("") || `<small>${t("cr_no_rev")}</small>`}</div>
+    <div class="card">${d.reviews.map(r => `<div class="suprow" style="${r.rating <= 3 && !r.handled ? "background:#7f1d1d33;border-radius:8px;padding:8px" : ""}"><span>${"⭐".repeat(r.rating)} <small>${dmy(r.created.slice(0, 10))} ${r.created.slice(11, 16)} · ${esc(r.point || "")}</small>
+      ${r.comment ? `<br>${esc(r.comment)}` : ""}${r.phone ? `<br><small><a href="https://wa.me/${esc(r.phone)}" target="_blank" style="color:#67e8f9">+${esc(r.phone)}</a></small>` : ""}</span>
+      ${r.rating <= 3 && !r.handled ? `<button class="main" style="padding:6px 10px" data-rh="${r.id}">✓ ${t("cr_handled")}</button>` : ""}</div>`).join("") || `<small>${t("cr_no_rev")}</small>`}</div>`;
+  document.querySelectorAll("[data-rh]").forEach(b => b.onclick = async () => { await bApi(`/api/crm/reviews/${b.dataset.rh}/handle`, "POST"); loadCrm(); });
+}
+async function crmPromo(box){
+  const d = await bApi("/api/crm/promos");
+  box.innerHTML = `<div class="card"><h3>🏷 ${t("cr_t_promo")}</h3><div class="invform"><input class="dinp" id="pc" placeholder="${t("cr_code")}" style="text-transform:uppercase">
+      <select class="dinp" id="pk"><option value="pct">%</option><option value="fix">₸</option></select><input class="dinp" id="pv" inputmode="decimal" placeholder="${t("cr_value")}">
+      <input class="dinp" id="pm" inputmode="decimal" placeholder="${t("cr_min")}"><input type="date" class="dinp" id="pf"><input type="date" class="dinp" id="pt2"><button class="main" id="pGo" style="padding:10px 20px">${t("st_btn_add")}</button></div>
+      <small class="mute">${t("cr_promo_h")}</small></div>
+    <div class="card">${d.promos.map(p => `<div class="suprow"><span><b>${esc(p.code)}</b> — ${p.kind === "pct" ? fmt(p.value) + "%" : fmt(p.value) + " ₸"}${p.min_sum ? ` · ${t("cr_from")} ${fmt(p.min_sum)} ₸` : ""}${p.date_to ? ` · ${t("cr_until")} ${dmy(p.date_to)}` : ""} <small>· ${t("cr_uses")}: ${p.uses}</small></span>
+      <span class="st-act" style="flex:0"><button data-pd="${p.id}">🗑</button></span></div>`).join("") || `<small>${t("cr_no_promo")}</small>`}</div>`;
+  $("#pGo").onclick = async () => { try { await bApi("/api/crm/promos", "POST", {code: $("#pc").value, kind: $("#pk").value, value: dNum($("#pv").value), min_sum: dNum($("#pm").value) || 0, date_from: $("#pf").value, date_to: $("#pt2").value}); loadCrm(); } catch (e) { alert(e.message); } };
+  document.querySelectorAll("[data-pd]").forEach(b => b.onclick = async () => { if (!confirm(t("iv_del_q"))) return; await bApi("/api/crm/promos/" + b.dataset.pd, "DELETE"); loadCrm(); });
+}
+async function crmSet(box){
+  const s = await bApi("/api/crm/settings");
+  const f = (k, lbl, type = "text") => `<label class="setrow"><span>${lbl}</span><input class="dinp" data-k="${k}" type="${type}" value="${esc(s[k])}"></label>`;
+  box.innerHTML = `<div class="card"><h3>⚙️ ${t("cr_t_set")}</h3>
+    <label class="setrow"><span>${t("cr_accept")}</span><input type="checkbox" data-k="accept" ${s.accept ? "checked" : ""}></label>
+    ${f("bonus_pct", t("cr_bonus_pct"), "number")}${f("bonus_max_pct", t("cr_bonus_max"), "number")}${f("delivery_fee", t("cr_fee"), "number")}${f("free_delivery_from", t("cr_free_from"), "number")}
+    ${f("min_order", t("cr_min_order"), "number")}${f("sleep_days", t("cr_sleep_days"), "number")}${f("phone", t("cr_phone"))}${f("hello", t("cr_hello"))}${f("gis_link", t("cr_gis"))}${f("google_link", t("cr_google"))}
+    <button class="main" id="sGo" style="margin-top:10px;padding:11px 22px">${t("st_btn_save")}</button> <span id="sOut"></span></div>`;
+  $("#sGo").onclick = async () => { const body = {}; document.querySelectorAll("[data-k]").forEach(i => body[i.dataset.k] = i.type === "checkbox" ? i.checked : i.value);
+    await bApi("/api/crm/settings", "POST", body); $("#sOut").textContent = t("b_saved"); };
+}
 </script>
+<script src="/qrcode.js"></script>
 <script type="importmap">{"imports":{"three":"/three.module.min.js"}}</script>
 <script type="module" src="/office3d.js"></script>
 </body>

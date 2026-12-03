@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food house — онлайн-заказы</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="theme-color" content="#f4f6fa">
+<style>
+  :root{--bg:#f4f6fa;--txt:#111827;--mute:#6b7280;--line:#e5e7eb;--acc:#f97316;--ok:#16a34a;--blue:#2563eb}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#fff;box-shadow:0 1px 0 var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+  header img{width:38px;height:38px;border-radius:50%}header b{font-size:18px}
+  select,input{padding:11px;border-radius:12px;border:1.5px solid var(--line);font-size:16px;background:#fff;color:var(--txt)}
+  .tabs{display:flex;background:#eef0f4;border-radius:12px;padding:3px;margin-left:auto}.tabs button{border:0;background:none;padding:9px 14px;border-radius:9px;font-weight:700;color:var(--mute);font-size:15px}
+  .tabs button.on{background:#fff;color:var(--txt);box-shadow:0 1px 3px #0002}
+  main{padding:14px;max-width:1200px;margin:0 auto}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+  .o{background:#fff;border-radius:18px;padding:16px;box-shadow:0 2px 8px #0000000d;border-left:6px solid var(--line)}
+  .o.new{border-left-color:#dc2626;animation:pulse 1.4s infinite}.o.accepted,.o.cooking{border-left-color:var(--acc)}.o.ready,.o.delivering{border-left-color:var(--blue)}.o.done{border-left-color:var(--ok);opacity:.7}.o.cancelled{opacity:.5}
+  @keyframes pulse{50%{box-shadow:0 0 0 4px #fecaca}}
+  .oh{display:flex;justify-content:space-between;align-items:baseline}.oh b{font-size:22px}.oh span{color:var(--mute)}
+  .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:13px;font-weight:700;background:#f1f2f6;margin:6px 6px 0 0}
+  .it{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line);font-size:15px}
+  .tot{display:flex;justify-content:space-between;font-weight:800;font-size:18px;margin-top:8px}
+  .acts{display:flex;gap:8px;margin-top:12px}.acts button{flex:1;border:0;border-radius:14px;padding:14px;font-size:16px;font-weight:800;color:#fff;background:var(--acc)}
+  .acts .no{flex:0 0 auto;background:#f1f2f6;color:var(--mute)}
+  .cm{background:#fffbeb;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}
+  .empty{text-align:center;color:var(--mute);padding:60px 0;font-size:18px}
+  .card{background:#fff;border-radius:18px;padding:18px;max-width:520px;margin:0 auto}.card h2{margin:0 0 10px}
+  .card input{width:100%;margin-top:10px}.big{width:100%;border:0;border-radius:14px;padding:16px;margin-top:12px;font-size:18px;font-weight:800;color:#fff;background:var(--ok)}
+  .bal{font-size:28px;font-weight:800;margin:10px 0}.mute{color:var(--mute)}
+  details{margin-top:16px}summary{cursor:pointer;color:var(--mute);font-weight:700}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><img src="/logo.png" alt=""><b>Онлайн-заказы</b><select id="pt"></select><span id="sound" class="mute" style="font-size:13px"></span>
+  <div class="tabs"><button data-v="orders" class="on">🧾 Заказы</button><button data-v="bonus">🎁 Бонусы на кассе</button></div></header>
+<main id="main"></main>
+<script>
+const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = v => Math.round(+v || 0).toLocaleString("ru-RU");
+const ck = n => (document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")) || [])[1] || "";
+let TOKEN = ""; try { TOKEN = localStorage.getItem("fh_kiosk") || ""; } catch {} TOKEN = TOKEN || ck("fh_kiosk");
+{ const m = location.hash.match(/k=([a-z0-9-]+)/i); if (m) { TOKEN = m[1]; try { localStorage.setItem("fh_kiosk", TOKEN); } catch {} document.cookie = `fh_kiosk=${TOKEN}; max-age=31536000; path=/; SameSite=Lax`; } }
+let PT = ""; try { PT = localStorage.getItem("fh_opoint") || ""; } catch {}
+let TAB = "orders", SEEN = null, ORDERS = [];
+const NEXT = {new: ["accepted", "✅ Принять"], accepted: ["cooking", "🔥 Готовим"], cooking: ["ready", "🛍 Готов"], ready: ["done", "✔️ Выдан"], delivering: ["done", "✔️ Доставлен"]};
+const NEXT_DELIV = {...NEXT, ready: ["delivering", "🛵 Курьер забрал"]};
+const ST = {new: "🆕 Новый", accepted: "👍 Принят", cooking: "🔥 Готовится", ready: "🛍 Готов", delivering: "🛵 В пути", done: "✅ Выдан", cancelled: "✖ Отменён"};
+async function api(url, body){ const r = await fetch(url, {method: body ? "POST" : "GET", headers: {"Content-Type": "application/json", "X-Kiosk": TOKEN}, body: body ? JSON.stringify(body) : undefined});
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.detail || r.status); return d; }
+// звук нового заказа
+let AC = null; const beep = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); [0, .25, .5].forEach(dt => { const o = AC.createOscillator(), g = AC.createGain();
+  o.frequency.value = 880; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(.25, AC.currentTime + dt); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + dt + .2); o.start(AC.currentTime + dt); o.stop(AC.currentTime + dt + .22); }); } catch {} };
+document.body.addEventListener("click", () => { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } $("#sound").textContent = "🔔 звук включён"; }, {once: true});
+$("#sound").textContent = "🔇 нажмите на экран, чтобы включить звук";
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { TAB = b.dataset.v; document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
+$("#pt").onchange = () => { PT = $("#pt").value; try { localStorage.setItem("fh_opoint", PT); } catch {} SEEN = null; load(); };
+async function load(){
+  let d; try { d = await api("/o/api/orders?point=" + encodeURIComponent(PT)); }
+  catch (e) { $("#main").innerHTML = `<div class="empty">⚠️ ${esc(e.message)}<br><small>Откройте ссылку для точки из раздела «Клиенты» на сайте.</small></div>`; return; }
+  if (!$("#pt").options.length) { $("#pt").innerHTML = `<option value="">Все точки</option>` + d.points.map(p => `<option>${esc(p)}</option>`).join(""); $("#pt").value = PT; }
+  ORDERS = d.orders;
+  const newIds = ORDERS.filter(o => o.status === "new").map(o => o.id);
+  if (SEEN && newIds.some(id => !SEEN.has(id))) { beep(); document.title = "🔔 Новый заказ!"; setTimeout(() => document.title = "Food house — онлайн-заказы", 8000); }
+  SEEN = new Set(ORDERS.map(o => o.id));
+  if (TAB === "orders") draw();
+}
+function card(o){
+  const nx = (o.mode === "delivery" ? NEXT_DELIV : NEXT)[o.status];
+  return `<div class="o ${o.status}"><div class="oh"><b>№${o.id}</b><span>${o.created.slice(11, 16)}</span></div>
+    <span class="badge">${ST[o.status]}</span><span class="badge">${o.mode === "delivery" ? "🛵 Доставка" : "🛍 Самовывоз"}</span><span class="badge">${o.pay === "cash" ? "💵 Наличные" : "💳 Kaspi"}</span>${PT ? "" : `<span class="badge">📍 ${esc(o.point)}</span>`}
+    <div style="margin:10px 0 6px"><b>${esc(o.name || "Гость")}</b> · <a href="tel:+${esc(o.phone)}">+${esc(o.phone)}</a>${o.address ? `<div class="mute">📍 ${esc(o.address)}</div>` : ""}</div>
+    ${o.items.map(l => `<div class="it"><span><b>${l.qty}×</b> ${esc(l.name)}</span><span>${fmt(l.price * l.qty)}</span></div>`).join("")}
+    ${o.comment ? `<div class="cm">💬 ${esc(o.comment)}</div>` : ""}
+    <div class="tot"><span>Итого${o.discount ? ` <small class="mute">(скидка ${fmt(o.discount)})</small>` : ""}${o.bonus_used ? ` <small class="mute">(бонусы ${fmt(o.bonus_used)})</small>` : ""}</span><span>${fmt(o.total)} ₸</span></div>
+    ${nx ? `<div class="acts"><button data-s="${nx[0]}" data-id="${o.id}">${nx[1]}</button>${o.status === "new" ? `<button class="no" data-s="cancelled" data-id="${o.id}">Отменить</button>` : ""}</div>` : ""}</div>`;
+}
+function draw(){
+  if (TAB === "bonus") return drawBonus();
+  const act = ORDERS.filter(o => !["done", "cancelled"].includes(o.status)), fin = ORDERS.filter(o => ["done", "cancelled"].includes(o.status));
+  $("#main").innerHTML = (act.length ? `<div class="grid">${act.map(card).join("")}</div>` : `<div class="empty">Новых заказов нет<br><small>Экран обновляется сам каждые 10 секунд</small></div>`) +
+    (fin.length ? `<details><summary>Выполненные сегодня (${fin.length})</summary><div class="grid" style="margin-top:10px">${fin.map(card).join("")}</div></details>` : "");
+  document.querySelectorAll("[data-s]").forEach(b => b.onclick = async () => {
+    if (b.dataset.s === "cancelled" && !confirm("Отменить заказ №" + b.dataset.id + "?")) return;
+    b.disabled = true; try { await api("/o/api/status", {id: +b.dataset.id, status: b.dataset.s}); } catch (e) { alert(e.message); } load(); });
+}
+function drawBonus(){
+  $("#main").innerHTML = `<div class="card"><h2>🎁 Бонусы на кассе</h2><p class="mute">Клиент покупает на кассе — введите его номер: начислим бонусы с чека или спишем бонусы в оплату.</p>
+    <input id="bp" inputmode="tel" placeholder="Телефон клиента"><div id="binfo"></div>
+    <input id="ba" inputmode="decimal" placeholder="Сумма чека, ₸"><input id="br" inputmode="decimal" placeholder="Списать бонусов (необязательно)">
+    <button class="big" id="bgo">Начислить / списать</button><div id="bout"></div></div>`;
+  const look = async () => { const p = $("#bp").value; if (p.replace(/\D/g, "").length < 10) return; try { const c = await api("/o/api/customer?phone=" + encodeURIComponent(p));
+      $("#binfo").innerHTML = `<div class="bal">${fmt(c.bonus)} бонусов</div><div class="mute">${esc(c.name || "")} ${c.orders ? `· заказов: ${c.orders}` : "· новый клиент"}</div>`; } catch {} };
+  $("#bp").oninput = () => { clearTimeout(window._bt); window._bt = setTimeout(look, 500); };
+  $("#bgo").onclick = async () => { try { const r = await api("/o/api/cashier", {phone: $("#bp").value, amount: +$("#ba").value.replace(/\s/g, "").replace(",", ".") || 0, redeem: +$("#br").value.replace(/\s/g, "") || 0});
+      $("#bout").innerHTML = `<p style="color:var(--ok);font-weight:700">✅ Готово${r.earned ? ` · начислено +${fmt(r.earned)}` : ""}. Баланс: ${fmt(r.bonus)}</p>`; $("#ba").value = ""; $("#br").value = ""; look(); }
+    catch (e) { $("#bout").innerHTML = `<p style="color:#dc2626">${esc(e.message)}</p>`; } };
+}
+load(); setInterval(load, 10000);
+try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}); } catch {}
+</script>
+</body>
+</html>
