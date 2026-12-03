@@ -207,6 +207,16 @@
   @media (max-width:1000px){.ddform{grid-template-columns:1fr 1fr}}
   .ddchk{display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:14px;color:var(--mute)}
   .ddgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:900px){.ddgrid{grid-template-columns:1fr}}
+  .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-bottom:12px}
+  .pcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .pcard h3{margin:0 0 10px;font-size:17px}
+  .pcard.ptot{border-color:#a855f788;box-shadow:0 0 18px #a855f722}
+  .pl{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px;color:var(--mute);border-bottom:1px dashed #1b2b48}
+  .pl b{color:var(--txt);font-weight:600}
+  .pnet{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}
+  .pnet span{font-weight:700}.pnet b{font-size:24px}
+  .pm{color:var(--mute)}
+  .psal{display:flex;gap:6px;margin-top:12px}.psal input{flex:1;min-width:0;text-align:right}.psal button{padding:8px 12px;white-space:nowrap}
   .ddsub{display:flex;justify-content:space-between;gap:16px;font-size:13px;color:var(--mute);padding:2px 0 2px 18px}
   .ddgrid table{width:100%}
   .supadd{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
@@ -357,11 +367,12 @@
       <div class="row" style="gap:8px;flex-wrap:wrap">
         <div class="seg" id="ddsPeriod"><button data-p="today" data-i18n="p_today">Сегодня</button><button data-p="yesterday" data-i18n="p_yesterday">Вчера</button><button data-p="week" data-i18n="p_week">Неделя</button><button data-p="month" class="on" data-i18n="dd_month">Этот месяц</button><button data-p="prev_month" data-i18n="dd_prev">Прошлый месяц</button><button data-p="custom" data-i18n="dd_custom">Даты</button></div>
         <span id="ddsRange" hidden><input type="date" id="ddsFrom" class="dinp"> — <input type="date" id="ddsTo" class="dinp"></span>
-        <select id="ddsPoint" class="dinp"></select>
+        <select id="ddsPoint" class="dinp" hidden></select>
       </div>
     </div>
-    <div class="card">
-      <h3 style="margin-top:0" data-i18n="dd_new">➕ Внести операцию</h3>
+    <div id="ddsBox"></div>
+    <details class="card" id="ddsMore">
+      <summary><b data-i18n="dd_more">➕ Другие расходы и доходы</b> <small data-i18n="dd_more_hint">аренда, коммуналка, налоги… (необязательно)</small></summary>
       <div class="ddform">
         <div class="seg" id="ddsKind"><button data-k="out" class="on" data-i18n="dd_k_out">📤 Расход</button><button data-k="in" data-i18n="dd_k_in">📥 Приход</button></div>
         <select id="ddsCat" class="dinp"></select>
@@ -375,8 +386,7 @@
       </div>
       <small data-i18n="dd_form_hint">Выручка (из Paloma) и закуп (из «Закупа») считаются сами. Здесь — остальное: зарплата, аренда, коммуналка, налоги… «Каждый месяц» — для постоянных расходов (аренда): впишите один раз.</small>
       <div id="ddsMsg" style="margin-top:6px"></div>
-    </div>
-    <div id="ddsBox"></div>
+    </details>
   </section>
 
   <!-- WHATSAPP -->
@@ -530,7 +540,8 @@ const I18N = {
     dd_in:"Приход", dd_out:"Расход", dd_net:"Чистая прибыль", dd_margin:"Рентабельность", dd_rev:"Выручка", dd_rev_sub:"Paloma, по сменам", dd_buy:"Закуп", dd_other_out:"Прочие расходы",
     dd_bypoint:"По точкам", dd_bydays:"По дням", dd_ops:"Операции", dd_cat:"Статья", dd_noops:"Пока нет операций. Внесите зарплату, аренду и другие расходы выше.",
     dd_hint_out:"Зарплату, аренду и прочие расходы впишите выше — тогда прибыль будет точной.", dd_del_q:"Удалить операцию?", dd_del_monthly:"Она повторяется каждый месяц — удалится из всех месяцев.",
-    dd_nopaloma:"Paloma не подключена — выручка не считается.",
+    dd_nopaloma:"Paloma не подключена — выручка не считается.", dd_salary:"Зарплата", dd_profit:"Доход", dd_other_in:"Прочий приход", dd_sal_ph:"Сумма, ₸",
+    dd_more:"➕ Другие расходы и доходы", dd_more_hint:"аренда, коммуналка, налоги… (необязательно)",
     sh_checks:"чеков", sh_total:"Все точки", sh_share:"доля выручки",
     tab_buy:"Закуп", buy_h:"Закуп и оплаты поставщикам", b_pdf:"📄 Скачать PDF", b_new:"Новая запись", b_edit:"Изменить запись", b_k_buy:"📦 Закуп", b_k_pay:"💳 Оплата",
     b_amt:"Сумма, ₸", b_note:"Комментарий (накладная, что привезли)", b_hint:"«Закуп» — сколько привёз поставщик (долг растёт). «Оплата» — сколько вы ему заплатили (долг уменьшается).",
@@ -629,7 +640,8 @@ const I18N = {
     dd_in:"Кіріс", dd_out:"Шығыс", dd_net:"Таза пайда", dd_margin:"Рентабельділік", dd_rev:"Түсім", dd_rev_sub:"Paloma, ауысымдар", dd_buy:"Сатып алу", dd_other_out:"Басқа шығыстар",
     dd_bypoint:"Нүктелер бойынша", dd_bydays:"Күндер бойынша", dd_ops:"Операциялар", dd_cat:"Бап", dd_noops:"Әзірге операция жоқ. Жоғарыда жалақы, жалдау және басқа шығыстарды енгізіңіз.",
     dd_hint_out:"Жалақы, жалдау және басқа шығыстарды жоғарыда енгізіңіз — сонда пайда дәл болады.", dd_del_q:"Операцияны өшіру керек пе?", dd_del_monthly:"Ол ай сайын қайталанады — барлық айлардан өшеді.",
-    dd_nopaloma:"Paloma қосылмаған — түсім есептелмейді.",
+    dd_nopaloma:"Paloma қосылмаған — түсім есептелмейді.", dd_salary:"Жалақы", dd_profit:"Табыс", dd_other_in:"Басқа кіріс", dd_sal_ph:"Сома, ₸",
+    dd_more:"➕ Басқа шығыстар мен кірістер", dd_more_hint:"жалдау, коммуналдық, салық… (міндетті емес)",
     sh_checks:"чек", sh_total:"Барлық нүктелер", sh_share:"түсім үлесі",
     tab_buy:"Сатып алу", buy_h:"Жеткізушілерден сатып алу және төлемдер", b_pdf:"📄 PDF жүктеу", b_new:"Жаңа жазба", b_edit:"Жазбаны өзгерту", b_k_buy:"📦 Сатып алу", b_k_pay:"💳 Төлем",
     b_amt:"Сома, ₸", b_note:"Түсініктеме (жүкқұжат, не әкелді)", b_hint:"«Сатып алу» — жеткізуші қанша әкелді (қарыз өседі). «Төлем» — сіз қанша төледіңіз (қарыз азаяды).",
@@ -1142,41 +1154,52 @@ async function loadDds(){
     ddsSetKind(ddsKind); renderDds();
   } catch (e) { box.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
 }
+function ddsSalaryDay(){ const t0 = todayISO(); return t0 < DDS.from ? DDS.from : t0 > DDS.to ? DDS.to : t0; }
 function renderDds(){
-  const d = DDS, pos = v => v >= 0 ? "neg" : "pos";
-  let h = `<div class="kpis">
-    <div class="kpi"><small>${t("dd_in")}</small><b class="kpay">${ddsMoney(d.income)}</b></div>
-    <div class="kpi"><small>${t("dd_out")}</small><b style="color:#f87171">${ddsMoney(d.expense)}</b></div>
-    <div class="kpi"><small>${t("dd_net")}</small><b class="${pos(d.net)}">${d.net < 0 ? "−" : ""}${ddsMoney(Math.abs(d.net))}</b></div>
-    <div class="kpi"><small>${t("dd_margin")}</small><b class="${pos(d.net)}">${d.margin.toFixed(1)}%</b></div></div>`;
+  const d = DDS, cls = v => v >= 0 ? "neg" : "pos";
+  const pts = d.by_point.filter(([p]) => p);                       // точки (без «общих» операций)
+  const gen = (d.by_point.find(([p]) => !p) || [null, {revenue: 0, buy: 0, out: 0, in: 0, salary: 0}])[1];
+  const tot = pts.reduce((a, [, v]) => { for (const k in v) a[k] = (a[k] || 0) + v[k]; return a; }, {});
+  for (const k in gen) tot[k] = (tot[k] || 0) + gen[k];
+  const net = v => v.revenue + v.in - v.buy - v.salary - v.out;
+  const line = (lbl, v, sign, extra = "") => `<div class="pl"><span>${lbl}</span><b>${v ? sign : ""}${fmt(v)} ₸</b>${extra}</div>`;
+  const card = (name, v, p) => { const n = net(v), m = v.revenue + v.in ? n / (v.revenue + v.in) * 100 : 0;
+    return `<div class="pcard ${p === null ? "ptot" : ""}"><h3>${p === null ? "Σ " : "📍 "}${esc(name)}</h3>
+      ${line("💰 " + t("dd_rev"), v.revenue, "")}
+      ${v.in ? line("📥 " + t("dd_other_in"), v.in, "+") : ""}
+      ${line("🛒 " + t("dd_buy"), v.buy, "−")}
+      ${line("👥 " + t("dd_salary"), v.salary, "−")}
+      ${v.out ? line("📤 " + t("dd_other_out"), v.out, "−") : ""}
+      <div class="pnet"><span>${t("dd_profit")}</span><b class="${cls(n)}">${n < 0 ? "−" : ""}${fmt(Math.abs(n))} ₸</b></div>
+      <small class="pm">${t("dd_margin")}: <b class="${cls(n)}">${m.toFixed(1)}%</b></small>
+      ${p !== null ? `<div class="psal"><input type="text" inputmode="decimal" class="dinp" data-sal="${esc(p)}" placeholder="${t("dd_sal_ph")}" autocomplete="off"><button class="main" data-salgo="${esc(p)}">+ ${t("dd_salary")}</button></div>` : ""}
+    </div>`; };
+  let h = `<div class="pgrid">${pts.map(([p, v]) => card(p, v, p)).join("")}${card(t("sh_total"), tot, null)}</div>`;
   if (!d.paloma) h += `<div class="card err" style="padding:10px 14px">${t("dd_nopaloma")}</div>`;
   else if (d.errors && d.errors.length) h += `<small class="err">Paloma: ${esc(d.errors[0]).slice(0, 140)}</small>`;
-  const row = (name, v, sub) => `<tr><td>${name}${sub ? ` <small>${sub}</small>` : ""}</td><td style="text-align:right"><b>${ddsMoney(v)}</b></td></tr>`;
-  const pct = v => d.income ? `${(v / d.income * 100).toFixed(1)}%` : "";
-  h += `<div class="ddgrid"><div class="card"><h3>📥 ${t("dd_in")} <span class="kpay" style="float:right">${ddsMoney(d.income)}</span></h3><div class="md"><table>
-      ${row("💰 " + t("dd_rev"), d.revenue, t("dd_rev_sub"))}
-      ${d.in_cats.map(([c, v]) => row(esc(c), v)).join("")}</table></div></div>
-    <div class="card"><h3>📤 ${t("dd_out")} <span style="float:right;color:#f87171">${ddsMoney(d.expense)}</span></h3><div class="md"><table>
-      <tr><td><details><summary>🛒 ${t("dd_buy")} <small>${pct(d.buy)}</small></summary>${d.buy_sup.map(([s, v]) => `<div class="ddsub"><span>${esc(s)}</span><span>${ddsMoney(v)}</span></div>`).join("") || `<small>—</small>`}</details></td><td style="text-align:right;vertical-align:top"><b>${ddsMoney(d.buy)}</b></td></tr>
-      ${d.out_cats.map(([c, v]) => row(esc(c), v, pct(v))).join("")}
-      ${!d.out_cats.length ? `<tr><td colspan="2"><small>${t("dd_hint_out")}</small></td></tr>` : ""}</table></div></div></div>`;
-  if (!d.point && d.by_point.length > 1) h += `<div class="card"><h3>📍 ${t("dd_bypoint")}</h3><div class="md" style="overflow-x:auto"><table class="mtab">
-      <tr><th>${t("point")}</th><th>${t("dd_rev")}</th><th>${t("dd_buy")}</th><th>${t("dd_other_out")}</th><th>${t("dd_net")}</th></tr>
-      ${d.by_point.map(([p, v]) => { const net = v.revenue + v.in - v.buy - v.out; return `<tr><td><b>${esc(p || t("b_no_point"))}</b></td><td>${fmt(v.revenue)}</td><td>${fmt(v.buy)}</td><td>${fmt(v.out)}</td><td class="${pos(net)}"><b>${fmt(net)}</b></td></tr>`; }).join("")}</table></div></div>`;
-  if (d.days.length) h += `<div class="card"><h3>📅 ${t("dd_bydays")}</h3><div class="md" style="overflow-x:auto"><table class="mtab">
-      <tr><th>${t("date")}</th><th>${t("dd_rev")}</th><th>${t("dd_buy")}</th><th>${t("dd_other_out")}</th><th>${t("dd_net")}</th></tr>
-      ${d.days.map(x => `<tr><td><b>${dmy(x.date)}</b></td><td>${fmt(x.revenue + x.in_other)}</td><td>${fmt(x.buy)}</td><td>${fmt(x.out_other)}</td><td class="${pos(x.net)}"><b>${fmt(x.net)}</b></td></tr>`).join("")}</table></div></div>`;
-  h += `<div class="card"><h3>🧾 ${t("dd_ops")} <small>(${d.ops.length})</small></h3>` + (d.ops.length ? `<div class="md" style="overflow-x:auto"><table>
+  if (d.days.length) h += `<details class="card"><summary><b>📅 ${t("dd_bydays")}</b></summary><div class="md" style="overflow-x:auto;margin-top:8px"><table class="mtab">
+      <tr><th>${t("date")}</th><th>${t("dd_rev")}</th><th>${t("dd_buy")}</th><th>${t("dd_other_out")}</th><th>${t("dd_profit")}</th></tr>
+      ${d.days.map(x => `<tr><td><b>${dmy(x.date)}</b></td><td>${fmt(x.revenue + x.in_other)}</td><td>${fmt(x.buy)}</td><td>${fmt(x.out_other)}</td><td class="${cls(x.net)}"><b>${fmt(x.net)}</b></td></tr>`).join("")}</table></div></details>`;
+  if (d.ops.length) h += `<details class="card"><summary><b>🧾 ${t("dd_ops")}</b> <small>(${d.ops.length})</small></summary><div class="md" style="overflow-x:auto;margin-top:8px"><table>
       <tr><th>${t("date")}</th><th>${t("dd_cat")}</th><th>${t("point")}</th><th style="text-align:right">${t("b_amt")}</th><th>${t("st_note")}</th><th></th></tr>
       ${d.ops.map(o => `<tr><td>${dmy(o.date)}${o.monthly ? ` <small title="${t("dd_monthly")}">🔁</small>` : ""}</td><td>${o.kind === "in" ? "📥" : "📤"} ${esc(o.category)}</td><td>${esc(o.point || "—")}</td>
         <td style="text-align:right" class="${o.kind === "in" ? "kpay" : ""}"><b>${o.kind === "in" ? "+" : "−"}${fmt(o.amount)} ₸</b></td><td>${esc(o.note || "")}</td>
-        <td class="st-act" style="white-space:nowrap"><button data-oe="${o.id}" title="${t("st_edit")}">✎</button><button data-od="${o.id}" title="${t("st_del")}">🗑</button></td></tr>`).join("")}</table></div>` : `<small>${t("dd_noops")}</small>`) + `</div>`;
+        <td class="st-act" style="white-space:nowrap"><button data-oe="${o.id}" title="${t("st_edit")}">✎</button><button data-od="${o.id}" title="${t("st_del")}">🗑</button></td></tr>`).join("")}</table></div></details>`;
+  const openOps = $("#ddsBox details:last-of-type")?.open;
   $("#ddsBox").innerHTML = h;
+  document.querySelectorAll("[data-sal]").forEach(inp => { moneyInput(inp); inp.onkeydown = e => { if (e.key === "Enter") document.querySelector(`[data-salgo="${CSS.escape(inp.dataset.sal)}"]`).click(); }; });
+  document.querySelectorAll("[data-salgo]").forEach(b => b.onclick = async () => {
+    const inp = document.querySelector(`[data-sal="${CSS.escape(b.dataset.salgo)}"]`), amt = dNum(inp.value);
+    if (!(amt > 0)) return inp.focus();
+    b.disabled = true;
+    try { await bApi("/api/dds/ops", "POST", {day: ddsSalaryDay(), kind: "out", category: "Зарплата", point: b.dataset.salgo, amount: amt, note: ""}); await loadDds(); }
+    catch (e) { alert(e.message); b.disabled = false; } });
   document.querySelectorAll("[data-od]").forEach(b => b.onclick = async () => { const o = DDS.ops.find(x => x.id == b.dataset.od);
     if (!confirm(t("dd_del_q") + (o.monthly ? "\n" + t("dd_del_monthly") : ""))) return; await bApi("/api/dds/ops/" + o.id, "DELETE"); loadDds(); });
   document.querySelectorAll("[data-oe]").forEach(b => b.onclick = () => { const o = DDS.ops.find(x => x.id == b.dataset.oe); ddsEdit = o.id; ddsSetKind(o.kind);
     $("#ddsCat").value = o.category; $("#ddsDay").value = o.day; $("#ddsOpPoint").value = o.point || ""; $("#ddsAmt").value = fmtIn(o.amount); $("#ddsNote").value = o.note || "";
-    $("#ddsMonthly").checked = !!o.monthly; $("#ddsSave").textContent = t("st_btn_save"); $("#ddsCancel").hidden = false; window.scrollTo({top: $("#dds").offsetTop - 80, behavior: "smooth"}); });
+    $("#ddsMonthly").checked = !!o.monthly; $("#ddsSave").textContent = t("st_btn_save"); $("#ddsCancel").hidden = false; $("#ddsMore").open = true;
+    $("#ddsMore").scrollIntoView({behavior: "smooth"}); });
 }
 function ddsReset(){ ddsEdit = null; $("#ddsAmt").value = ""; $("#ddsNote").value = ""; $("#ddsMonthly").checked = false; $("#ddsSave").textContent = t("st_btn_add"); $("#ddsCancel").hidden = true; }
 $("#ddsCancel").onclick = ddsReset;

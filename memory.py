@@ -911,7 +911,7 @@ def dds_report(frm: str, to: str, point: str, revenue: dict) -> dict:
             if frm <= d <= to:
                 day(d)["revenue"] += v
                 rev_total += v
-                by_point.setdefault(p, {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0})["revenue"] += v
+                by_point.setdefault(p, {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0, "salary": 0.0})["revenue"] += v
     # закуп из раздела «Закуп»
     q, args = "SELECT p.day, p.point, p.amount, s.name AS supplier FROM purchases p LEFT JOIN suppliers s ON s.id = p.supplier_id WHERE p.kind = 'buy' AND p.day >= ? AND p.day <= ?", [frm, to]
     if point:
@@ -923,7 +923,7 @@ def dds_report(frm: str, to: str, point: str, revenue: dict) -> dict:
         day(r["day"])["buy"] += r["amount"]
         buy_total += r["amount"]
         buy_sup[r["supplier"] or "?"] = buy_sup.get(r["supplier"] or "?", 0) + r["amount"]
-        by_point.setdefault(r["point"] or "", {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0})["buy"] += r["amount"]
+        by_point.setdefault(r["point"] or "", {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0, "salary": 0.0})["buy"] += r["amount"]
     # ручные операции
     ops = _cash_in_range(frm, to, point)
     cat_out, cat_in = {}, {}
@@ -934,12 +934,19 @@ def dds_report(frm: str, to: str, point: str, revenue: dict) -> dict:
         else:
             day(o["date"])["in_other"] += o["amount"]
             cat_in[o["category"]] = cat_in.get(o["category"], 0) + o["amount"]
-        by_point.setdefault(o["point"] or "", {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0})["out" if o["kind"] == "out" else "in"] += o["amount"]
+        bp = by_point.setdefault(o["point"] or "", {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0, "salary": 0.0})
+        if o["kind"] == "out" and o["category"] == "Зарплата":
+            bp["salary"] += o["amount"]
+        else:
+            bp["out" if o["kind"] == "out" else "in"] += o["amount"]
     inc = rev_total + sum(cat_in.values())
     exp = buy_total + sum(cat_out.values())
     for d in days.values():
         d["net"] = d["revenue"] + d["in_other"] - d["buy"] - d["out_other"]
     order = {p: i for i, p in enumerate(points())}
+    for p in points():
+        if not point or p == point:
+            by_point.setdefault(p, {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0, "salary": 0.0})
     return {"from": frm, "to": to, "point": point,
             "income": inc, "expense": exp, "net": inc - exp, "margin": (inc - exp) / inc * 100 if inc else 0.0,
             "revenue": rev_total, "buy": buy_total,
