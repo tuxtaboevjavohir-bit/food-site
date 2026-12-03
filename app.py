@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-03.2"
+APP_VERSION = "2026-12-03.4"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -54,6 +54,8 @@ def healthz():
     """Для пинга (UptimeRobot), чтобы Render не усыплял сайт."""
     return {"ok": True}
 memory.init_db()
+import inventory  # noqa: E402
+inventory.init()
 
 # ---------- вход по паролю ----------
 PASSWORD = os.getenv("APP_PASSWORD", "").strip()
@@ -585,6 +587,160 @@ def _period_dates(period: str):
     return (end - timedelta(days=days - 1)).isoformat(), end.isoformat()
 
 
+# ---------- учёт продуктов: склад → цех → точки → продажи ----------
+class InvItem(BaseModel):
+    name: str
+    unit: str = "g"
+    kind: str = "raw"
+    price: float | None = None
+
+
+class InvDoc(BaseModel):
+    day: str = ""
+    loc: str = ""
+    point: str = ""
+    note: str = ""
+    lines: list = []
+
+
+class InvRecipe(BaseModel):
+    item_id: int
+    out_qty: float
+    out_unit: str = "kg"
+    ingredients: list = []
+
+
+class InvProduce(BaseModel):
+    recipe_id: int
+    qty: float
+    unit: str = "kg"
+    day: str = ""
+    who: str = ""
+
+
+class DishCard(BaseModel):
+    dish: str
+    ingredients: list = []
+
+
+def _inv(fn, *a):
+    try:
+        fn(*a)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return inventory.state()
+
+
+def _inv_sync_bg():
+    """Списать продажи по техкартам за закрытые дни — в фоне, чтобы страница не ждала Paloma."""
+    if not paloma.connected():
+        return
+    import threading
+
+    def run():
+        try:
+            inventory.sync_sales(lambda a, b: paloma.items_sold(a, b).get("points", {}))
+        except Exception:
+            pass
+    threading.Thread(target=run, daemon=True).start()
+
+
+@app.get("/api/inv")
+def inv_get():
+    _inv_sync_bg()
+    return inventory.state()
+
+
+@app.post("/api/inv/items")
+def inv_item_add(body: InvItem):
+    return _inv(inventory.item_save, body.model_dump())
+
+
+@app.put("/api/inv/items/{iid}")
+def inv_item_put(iid: int, body: InvItem):
+    return _inv(inventory.item_save, body.model_dump(), iid)
+
+
+@app.delete("/api/inv/items/{iid}")
+def inv_item_del(iid: int):
+    return _inv(inventory.item_delete, iid)
+
+
+@app.post("/api/inv/receive")
+def inv_receive(body: InvDoc):
+    return _inv(inventory.receive, body.model_dump())
+
+
+@app.post("/api/inv/ship")
+def inv_ship(body: InvDoc):
+    return _inv(inventory.ship, body.model_dump())
+
+
+@app.post("/api/inv/count")
+def inv_count(body: InvDoc):
+    return _inv(inventory.count, body.model_dump())
+
+
+@app.post("/api/inv/writeoff")
+def inv_writeoff(body: InvDoc):
+    return _inv(inventory.writeoff, body.model_dump())
+
+
+@app.post("/api/inv/recipes")
+def inv_recipe(body: InvRecipe):
+    return _inv(inventory.recipe_save, body.model_dump())
+
+
+@app.delete("/api/inv/recipes/{rid}")
+def inv_recipe_del(rid: int):
+    return _inv(inventory.recipe_delete, rid)
+
+
+@app.post("/api/inv/produce")
+def inv_produce(body: InvProduce):
+    return _inv(inventory.produce, body.model_dump())
+
+
+@app.post("/api/inv/dishes")
+def inv_dish(body: DishCard):
+    return _inv(inventory.dish_save, body.model_dump())
+
+
+@app.delete("/api/inv/dishes/{did}")
+def inv_dish_del(did: int):
+    return _inv(inventory.dish_delete, did)
+
+
+@app.get("/api/inv/menu")
+def inv_menu():
+    """Названия блюд из Paloma (для техкарт) + меню, загруженное на сайт."""
+    names = set()
+    try:
+        for a in paloma.accounts():
+            names.update(paloma.item_names(a).values())
+    except Exception:
+        pass
+    try:
+        for m in memory.list_menu():
+            if m.get("name"):
+                names.add(m["name"])
+    except Exception:
+        pass
+    return {"dishes": sorted(n for n in names if n)}
+
+
+@app.get("/api/inv/control")
+def inv_control(period: str = "week", frm: str = "", to: str = ""):
+    a, b = _dds_range(period, frm, to)
+    try:
+        sold = paloma.items_sold(a, b)
+    except Exception as e:
+        sold = {"connected": paloma.connected(), "points": {}, "errors": [str(e)]}
+    rep = inventory.control(a, b, sold.get("points", {}))
+    rep.update({"paloma": sold.get("connected", False), "errors": sold.get("errors", [])})
+    return rep
+
+
 # ---------- ДДС ----------
 class CashIn(BaseModel):
     day: str = ""
@@ -626,6 +782,21 @@ def dds_get(period: str = "month", point: str = "", frm: str = "", to: str = "")
     rep = memory.dds_report(a, b, point, rev)
     rep.update({"paloma": on, "errors": errs, "points": memory.points()})
     return rep
+
+
+class SalaryIn(BaseModel):
+    point: str
+    amount: float = 0
+    start: str = ""
+
+
+@app.post("/api/dds/salary")
+def dds_salary(body: SalaryIn):
+    try:
+        memory.salary_rate_set(body.point, body.amount, body.start or memory.local_now().date().isoformat())
+    except ValueError:
+        raise HTTPException(400, "Неверная дата")
+    return {"ok": True}
 
 
 @app.post("/api/dds/ops")

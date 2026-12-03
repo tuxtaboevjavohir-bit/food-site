@@ -855,3 +855,76 @@ def revenue(date_from: str, date_to: str) -> dict:
         return {"connected": True, "points": out, "errors": errs}
     recent = b >= t - timedelta(days=1)
     return _cached(f"rev:{a}:{b}", load, 60 if recent else 6 * 3600, stale=900 if recent else 24 * 3600)
+
+
+# ---------- продажи по блюдам в штуках (для контроля расхода продуктов) ----------
+_QTY_METRIC = {"name": None, "tried": False}
+QTY_CANDIDATES = ["quantity", "qty", "items_qty", "count", "amount"]
+
+
+def item_prices(acc: dict) -> dict:
+    def load():
+        out = {}
+        try:
+            for it in _pages(acc["key"], "/items", {}, 15).get("rows", []):
+                if isinstance(it, dict) and not it.get("deleted"):
+                    p = _money(it.get("price"))
+                    if p:
+                        out[it.get("name") or str(it.get("id"))] = p
+        except Exception:
+            pass
+        return out
+    return _cached(f"prices:{acc['idx']}", load, 3600)
+
+
+def _sold_acc(a, frm: date, to: date) -> dict:
+    """{блюдо: {qty, net, est}} для одной точки. Количество — из Paloma; если касса его не отдаёт — сумма ÷ цена."""
+    names = item_names(a)
+    order = ([_QTY_METRIC["name"]] if _QTY_METRIC["name"] else []) + ([] if _QTY_METRIC["tried"] else QTY_CANDIDATES)
+    for m in [x for x in order if x]:
+        try:
+            resp = _metrics(a, None, frm, to, f"net,{m}", "item")
+        except Exception:
+            continue
+        rows = resp.get("rows", [])
+        if rows and not any(m in (r.get("values") or {}) for r in rows):
+            continue
+        _QTY_METRIC.update(name=m, tried=True)
+        out = {}
+        for r in rows:
+            label, rid = _dim(r, "item")
+            label = names.get(str(rid), label)
+            v = r.get("values") or {}
+            x = out.setdefault(label, {"qty": 0.0, "net": 0.0, "est": False})
+            x["qty"] += _num(v.get(m)) or 0
+            x["net"] += _num(v.get("net")) or 0
+        return out
+    _QTY_METRIC["tried"] = True
+    prices = item_prices(a)
+    out = {}
+    for r in _rows(_metrics(a, None, frm, to, "net", "item"), "item", names):
+        p = prices.get(r["label"])
+        x = out.setdefault(r["label"], {"qty": 0.0, "net": 0.0, "est": True})
+        x["net"] += r["net"]
+        x["qty"] += round(r["net"] / p, 1) if p else 0
+    return out
+
+
+def items_sold(date_from: str, date_to: str) -> dict:
+    """Продано по блюдам: {точка: {блюдо: {qty, net, est}}}, точки параллельно, с кэшем."""
+    if not connected():
+        return {"connected": False, "points": {}, "errors": []}
+    a, b = date.fromisoformat(date_from), min(date.fromisoformat(date_to), today())
+
+    def load():
+        out, errs = {}, []
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            futs = [(acc, pool.submit(_sold_acc, acc, a, b)) for acc in accounts()]
+        for acc, f in futs:
+            try:
+                out[_point_name(acc)] = f.result()
+            except Exception as e:
+                errs.append(f"{_point_name(acc)}: {e}")
+        return {"connected": True, "points": out, "errors": errs}
+    recent = b >= today() - timedelta(days=1)
+    return _cached(f"sold:{a}:{b}", load, 120 if recent else 3600, stale=900)

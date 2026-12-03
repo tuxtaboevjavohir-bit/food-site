@@ -216,9 +216,19 @@
   .pnet{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}
   .pnet span{font-weight:700}.pnet b{font-size:24px}
   .pm{color:var(--mute)}
-  .psal{display:flex;gap:6px;margin-top:12px}.psal input{flex:1;min-width:0;text-align:right}.psal button{padding:8px 12px;white-space:nowrap}
+  .prate{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+  .pone summary{cursor:pointer;color:#67e8f9;margin-top:6px}
+  .psal input[type=date]{flex:1 1 auto;width:auto;text-align:left}
+  .psal{flex-wrap:wrap}.psal input[data-rate]{flex:1 1 100%;font-size:17px}
+  .psal{display:flex;gap:6px;margin-top:6px}.psal input{flex:1;min-width:0;text-align:right}.psal button{padding:8px 12px;white-space:nowrap}
   .ddsub{display:flex;justify-content:space-between;gap:16px;font-size:13px;color:var(--mute);padding:2px 0 2px 18px}
   .ddgrid table{width:100%}
+  .lrow{display:grid;grid-template-columns:2fr 1fr 34px 1fr 40px;gap:6px;align-items:center;margin:4px 0}
+  .lrow:not(:has(.lp)){grid-template-columns:2fr 1fr 34px 40px}
+  .lrow .lu,.lu{color:var(--mute);font-size:13px}
+  .invform{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.invform .dinp{flex:1 1 140px;min-width:0}
+  .rcard{padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .mute{color:var(--mute)}
   .supadd{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
   .suprow{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
   .suprow span{flex:1}
@@ -300,29 +310,15 @@
 
   <!-- СКЛАД -->
   <section id="stock" class="tab">
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
-      <h2 style="margin:0" data-i18n="stock_h">Склад</h2>
-      <div class="row" style="flex-wrap:wrap;gap:8px">
-        <select id="stFilter"></select>
-        <input type="text" id="stSearch" data-i18n-ph="st_search" placeholder="Поиск…" style="max-width:180px;padding:8px">
-        <button class="main" id="stAsk" style="padding:8px 14px" data-i18n="st_ask">🤖 Что закупить?</button>
-      </div>
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+      <h2 style="margin:0" data-i18n="iv_h">📦 Склад и продукты</h2>
     </div>
-    <div class="card">
-      <h3 id="stFormTitle" data-i18n="st_add">Добавить продукт</h3>
-      <div class="stform">
-        <input type="text" id="stName" data-i18n-ph="st_name" placeholder="Название">
-        <input type="text" id="stCat" data-i18n-ph="st_cat" placeholder="Категория">
-        <input type="number" id="stQty" step="any" min="0" data-i18n-ph="st_qty" placeholder="Количество">
-        <select id="stUnit"></select>
-        <input type="number" id="stMin" step="any" min="0" data-i18n-ph="st_min" placeholder="Минимум">
-        <select id="stPoint"></select>
-        <button class="main" id="stSave" style="padding:10px 16px" data-i18n="st_btn_add">Добавить</button>
-        <button id="stCancel" class="copy" style="display:none;float:none" data-i18n="st_cancel">Отмена</button>
-      </div>
-      <small data-i18n="st_hint">Минимум — при каком остатке подсвечивать красным и подсказывать закупщику.</small>
+    <div class="seg" id="invTabs" style="flex-wrap:wrap;margin-bottom:12px">
+      <button data-v="stock" class="on" data-i18n="iv_t_stock">📦 Остатки</button><button data-v="in" data-i18n="iv_t_in">➕ Приход</button><button data-v="prod" data-i18n="iv_t_prod">🏭 Цех</button>
+      <button data-v="ship" data-i18n="iv_t_ship">🚚 Отгрузка</button><button data-v="count" data-i18n="iv_t_count">🧮 Пересчёт</button><button data-v="dishes" data-i18n="iv_t_dishes">📋 Техкарты</button><button data-v="ctl" data-i18n="iv_t_ctl">🔍 Контроль</button>
     </div>
-    <div id="stTable"></div>
+    <div id="invMsg" style="margin-bottom:8px"></div>
+    <div id="invBox"></div>
   </section>
 
   <!-- ЗАКУП -->
@@ -540,8 +536,25 @@ const I18N = {
     dd_in:"Приход", dd_out:"Расход", dd_net:"Чистая прибыль", dd_margin:"Рентабельность", dd_rev:"Выручка", dd_rev_sub:"Paloma, по сменам", dd_buy:"Закуп", dd_other_out:"Прочие расходы",
     dd_bypoint:"По точкам", dd_bydays:"По дням", dd_ops:"Операции", dd_cat:"Статья", dd_noops:"Пока нет операций. Внесите зарплату, аренду и другие расходы выше.",
     dd_hint_out:"Зарплату, аренду и прочие расходы впишите выше — тогда прибыль будет точной.", dd_del_q:"Удалить операцию?", dd_del_monthly:"Она повторяется каждый месяц — удалится из всех месяцев.",
-    dd_nopaloma:"Paloma не подключена — выручка не считается.", dd_salary:"Зарплата", dd_profit:"Доход", dd_other_in:"Прочий приход", dd_sal_ph:"Сумма, ₸",
+    dd_nopaloma:"Paloma не подключена — выручка не считается.", dd_salary:"Зарплата", dd_profit:"Доход", dd_other_in:"Прочий приход", dd_sal_ph:"Сумма, ₸", dd_rate:"Зарплата в день", dd_rate_ph:"₸ в день", dd_rate_from:"С какой даты", dd_rate_since:"считается каждый день с",
+    dd_rate_hint:"Впишите один раз — будет вычитаться каждый день с этой даты.", dd_once:"разовая выплата (премия, аванс)", dd_del_rate:"Удалить «зарплату в день»? Она перестанет вычитаться за все дни этой ставки.",
     dd_more:"➕ Другие расходы и доходы", dd_more_hint:"аренда, коммуналка, налоги… (необязательно)",
+    iv_h:"📦 Склад и продукты", iv_t_stock:"📦 Остатки", iv_t_in:"➕ Приход", iv_t_prod:"🏭 Цех", iv_t_ship:"🚚 Отгрузка", iv_t_count:"🧮 Пересчёт", iv_t_dishes:"📋 Техкарты", iv_t_ctl:"🔍 Контроль",
+    iv_item:"Продукт", iv_qty:"Кол-во", iv_price:"Цена", iv_stock:"Остатки по местам", iv_noitems:"Пока нет продуктов. Добавьте ниже: говядина, курица, лаваш, соусы…",
+    iv_newitem:"Новый продукт", iv_name:"Название (например, Говядина)", iv_u_kg:"в кг", iv_u_l:"в литрах", iv_u_pcs:"в штуках", iv_raw:"Сырьё", iv_semi:"Полуфабрикат (цех)", iv_price_opt:"Цена за кг/л/шт (необяз.)",
+    iv_moves:"Журнал движений", iv_where:"Где", iv_op:"Операция", iv_k_in:"приход", iv_k_ship_in:"пришло со склада", iv_k_ship_out:"отгрузка", iv_k_prod_in:"сделано в цехе", iv_k_prod_out:"ушло в цех",
+    iv_k_count:"пересчёт", iv_k_writeoff:"списание", iv_k_sale:"продажи", iv_in_h:"Приход на склад от поставщика", iv_in_hint:"Что привезли и сколько. Цена — за кг / литр / штуку (по ней считается себестоимость).",
+    iv_note_sup:"Поставщик, накладная", iv_line:"строка", iv_in_go:"Принять на склад", iv_in_ok:"Принято на склад",
+    iv_prod_h:"Цех: что сделали", iv_made:"Сколько сделали", iv_who:"Кто делал", iv_prod_go:"Сделали", iv_prod_hint:"Сырьё по рецепту само спишется со склада, готовый продукт прибавится.",
+    iv_norec:"Сначала добавьте рецепт полуфабриката ниже (например: Мясо для донера 10 кг = говядина 9,5 кг + специи 0,5 кг).", iv_recipes:"Рецепты цеха", iv_cost:"себестоимость", iv_newrec:"Новый рецепт",
+    iv_out:"Сколько получается", iv_from:"Из чего (на это количество):", iv_prod_ok:"Готово — склад обновлён",
+    iv_ship_h:"Отгрузка со склада на точку", iv_ship_go:"Отправить на точку", iv_ship_hint:"Со склада спишется, на точке прибавится.", iv_ship_ok:"Отгружено",
+    iv_cnt_h:"Пересчёт (инвентаризация)", iv_cnt_hint:"Впишите, сколько реально лежит. Пустые строки не меняются. Разница покажет недостачу или излишек.", iv_calc:"По расчёту", iv_fact:"Факт",
+    iv_cnt_go:"Сохранить пересчёт", iv_cnt_ok:"Пересчёт сохранён", iv_cnt_empty:"Впишите хотя бы один фактический остаток", iv_short:"недостача", iv_extra:"излишек", iv_nodiff:"всё сходится",
+    iv_dish_h:"Техкарта блюда", iv_dish_hint:"Сколько чего уходит на 1 порцию (в граммах, мл, штуках). Название — как в кассе Paloma.", iv_dish:"Блюдо", iv_cards:"Техкарты",
+    iv_nocards:"Пока нет техкарт. Начните с самых продаваемых блюд.", iv_del_q:"Удалить?", iv_fc:"Фудкост", iv_shipped:"Отгружено", iv_need:"Ушло по продажам", iv_left:"Остаток (расчёт)",
+    iv_cntdiff:"Пересчёт", iv_noctl:"Нет отгрузок и продаж по техкартам за период.", iv_nocard:"Блюда без техкарты", iv_dishcost:"Себестоимость блюд", iv_sold:"Продано",
+    iv_ctl_hint:"«Ушло по продажам» = продажи из Paloma × техкарты. Продажи за закрытые дни сами списываются с остатка точки. Пересчёт показывает настоящую недостачу.",
     sh_checks:"чеков", sh_total:"Все точки", sh_share:"доля выручки",
     tab_buy:"Закуп", buy_h:"Закуп и оплаты поставщикам", b_pdf:"📄 Скачать PDF", b_new:"Новая запись", b_edit:"Изменить запись", b_k_buy:"📦 Закуп", b_k_pay:"💳 Оплата",
     b_amt:"Сумма, ₸", b_note:"Комментарий (накладная, что привезли)", b_hint:"«Закуп» — сколько привёз поставщик (долг растёт). «Оплата» — сколько вы ему заплатили (долг уменьшается).",
@@ -640,8 +653,25 @@ const I18N = {
     dd_in:"Кіріс", dd_out:"Шығыс", dd_net:"Таза пайда", dd_margin:"Рентабельділік", dd_rev:"Түсім", dd_rev_sub:"Paloma, ауысымдар", dd_buy:"Сатып алу", dd_other_out:"Басқа шығыстар",
     dd_bypoint:"Нүктелер бойынша", dd_bydays:"Күндер бойынша", dd_ops:"Операциялар", dd_cat:"Бап", dd_noops:"Әзірге операция жоқ. Жоғарыда жалақы, жалдау және басқа шығыстарды енгізіңіз.",
     dd_hint_out:"Жалақы, жалдау және басқа шығыстарды жоғарыда енгізіңіз — сонда пайда дәл болады.", dd_del_q:"Операцияны өшіру керек пе?", dd_del_monthly:"Ол ай сайын қайталанады — барлық айлардан өшеді.",
-    dd_nopaloma:"Paloma қосылмаған — түсім есептелмейді.", dd_salary:"Жалақы", dd_profit:"Табыс", dd_other_in:"Басқа кіріс", dd_sal_ph:"Сома, ₸",
+    dd_nopaloma:"Paloma қосылмаған — түсім есептелмейді.", dd_salary:"Жалақы", dd_profit:"Табыс", dd_other_in:"Басқа кіріс", dd_sal_ph:"Сома, ₸", dd_rate:"Күндік жалақы", dd_rate_ph:"₸ күніне", dd_rate_from:"Қай күннен", dd_rate_since:"күн сайын есептеледі, басталуы",
+    dd_rate_hint:"Бір рет жазыңыз — осы күннен бастап күн сайын шегеріледі.", dd_once:"бір реттік төлем (сыйақы, аванс)", dd_del_rate:"«Күндік жалақыны» өшіру керек пе? Осы мөлшерлеменің барлық күндерінен шегерілмейді.",
     dd_more:"➕ Басқа шығыстар мен кірістер", dd_more_hint:"жалдау, коммуналдық, салық… (міндетті емес)",
+    iv_h:"📦 Қойма және өнімдер", iv_t_stock:"📦 Қалдықтар", iv_t_in:"➕ Кіріс", iv_t_prod:"🏭 Цех", iv_t_ship:"🚚 Жөнелту", iv_t_count:"🧮 Қайта санау", iv_t_dishes:"📋 Техкарталар", iv_t_ctl:"🔍 Бақылау",
+    iv_item:"Өнім", iv_qty:"Саны", iv_price:"Бағасы", iv_stock:"Орындар бойынша қалдық", iv_noitems:"Әзірге өнім жоқ. Төменде қосыңыз: сиыр еті, тауық, лаваш, соустар…",
+    iv_newitem:"Жаңа өнім", iv_name:"Атауы (мысалы, Сиыр еті)", iv_u_kg:"кг", iv_u_l:"литр", iv_u_pcs:"дана", iv_raw:"Шикізат", iv_semi:"Жартылай фабрикат (цех)", iv_price_opt:"Бағасы кг/л/дана (міндетті емес)",
+    iv_moves:"Қозғалыс журналы", iv_where:"Қайда", iv_op:"Операция", iv_k_in:"кіріс", iv_k_ship_in:"қоймадан келді", iv_k_ship_out:"жөнелту", iv_k_prod_in:"цехте жасалды", iv_k_prod_out:"цехке кетті",
+    iv_k_count:"қайта санау", iv_k_writeoff:"есептен шығару", iv_k_sale:"сатылым", iv_in_h:"Жеткізушіден қоймаға кіріс", iv_in_hint:"Не әкелді және қанша. Бағасы — кг / литр / дана үшін (өзіндік құн соған есептеледі).",
+    iv_note_sup:"Жеткізуші, жүкқұжат", iv_line:"жол", iv_in_go:"Қоймаға қабылдау", iv_in_ok:"Қоймаға қабылданды",
+    iv_prod_h:"Цех: не жасалды", iv_made:"Қанша жасалды", iv_who:"Кім жасады", iv_prod_go:"Жасалды", iv_prod_hint:"Рецепт бойынша шикізат қоймадан өзі шегеріледі, дайын өнім қосылады.",
+    iv_norec:"Алдымен төменде жартылай фабрикат рецептін қосыңыз.", iv_recipes:"Цех рецептері", iv_cost:"өзіндік құн", iv_newrec:"Жаңа рецепт",
+    iv_out:"Қанша шығады", iv_from:"Неден (осы мөлшерге):", iv_prod_ok:"Дайын — қойма жаңартылды",
+    iv_ship_h:"Қоймадан нүктеге жөнелту", iv_ship_go:"Нүктеге жіберу", iv_ship_hint:"Қоймадан шегеріледі, нүктеге қосылады.", iv_ship_ok:"Жөнелтілді",
+    iv_cnt_h:"Қайта санау (түгендеу)", iv_cnt_hint:"Шын мәнінде қанша жатқанын жазыңыз. Бос жолдар өзгермейді.", iv_calc:"Есеп бойынша", iv_fact:"Нақты",
+    iv_cnt_go:"Санауды сақтау", iv_cnt_ok:"Санау сақталды", iv_cnt_empty:"Кем дегенде бір нақты қалдықты жазыңыз", iv_short:"жетіспеушілік", iv_extra:"артық", iv_nodiff:"бәрі сәйкес",
+    iv_dish_h:"Тағам техкартасы", iv_dish_hint:"1 порцияға не қанша кетеді (грамм, мл, дана). Атауы — Paloma кассасындағыдай.", iv_dish:"Тағам", iv_cards:"Техкарталар",
+    iv_nocards:"Әзірге техкарта жоқ. Ең көп сатылатын тағамдардан бастаңыз.", iv_del_q:"Өшіру керек пе?", iv_fc:"Фудкост", iv_shipped:"Жөнелтілді", iv_need:"Сатылымға кетті", iv_left:"Қалдық (есеп)",
+    iv_cntdiff:"Қайта санау", iv_noctl:"Кезеңде жөнелту мен техкарта бойынша сатылым жоқ.", iv_nocard:"Техкартасыз тағамдар", iv_dishcost:"Тағамдардың өзіндік құны", iv_sold:"Сатылды",
+    iv_ctl_hint:"«Сатылымға кетті» = Paloma сатылымы × техкарталар. Жабық күндердің сатылымы нүкте қалдығынан өзі шегеріледі. Қайта санау нақты жетіспеушілікті көрсетеді.",
     sh_checks:"чек", sh_total:"Барлық нүктелер", sh_share:"түсім үлесі",
     tab_buy:"Сатып алу", buy_h:"Жеткізушілерден сатып алу және төлемдер", b_pdf:"📄 PDF жүктеу", b_new:"Жаңа жазба", b_edit:"Жазбаны өзгерту", b_k_buy:"📦 Сатып алу", b_k_pay:"💳 Төлем",
     b_amt:"Сома, ₸", b_note:"Түсініктеме (жүкқұжат, не әкелді)", b_hint:"«Сатып алу» — жеткізуші қанша әкелді (қарыз өседі). «Төлем» — сіз қанша төледіңіз (қарыз азаяды).",
@@ -717,7 +747,7 @@ function applyLang(){
     OFFICE.setNames(NAME);
   if (INFO) setBadge();
   const on = document.querySelector("nav button.on[data-tab]")?.dataset.tab;
-  if (on === "menu") loadMenu(); if (on === "hist") loadHistory(); if (on === "sales") refreshMain(); if (on === "wa") loadWA(); if (on === "stock") { unitOptions($("#stUnit")); loadStock(); } if (on === "staff") loadStaffTab(); if (on === "buy") loadBuy(); if (on === "dds") loadDds();
+  if (on === "menu") loadMenu(); if (on === "hist") loadHistory(); if (on === "sales") refreshMain(); if (on === "wa") loadWA(); if (on === "stock") loadStock(); if (on === "staff") loadStaffTab(); if (on === "buy") loadBuy(); if (on === "dds") loadDds();
 }
 document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => {
   LANG = b.dataset.lang; try { localStorage.setItem("fh_lang", LANG); } catch {} applyLang();
@@ -1055,79 +1085,146 @@ function renderStaffList(points){
     if (!confirm(t("st_confirm") + " «" + s.name + "»?")) return; const d = await (await fetch("/api/staff/" + s.id, {method:"DELETE"})).json(); STAFF = d.staff; renderStaffList(points); });
 }
 
-// ---------- склад ----------
-const UNIT_GROUP = {g:"w", kg:"w", ml:"v", l:"v", pcs:"p"};
+// ---------- склад: учёт продуктов (склад → цех → точки → продажи) ----------
+let INV = null, POINTS = [], invTab = "stock", invMenu = [], ctlPeriod = "week";
 const uName = u => t("u_" + u);
-let STOCK = [], POINTS = [], stEdit = null;
-function unitOptions(sel, only){
-  sel.innerHTML = ["g", "kg", "pcs", "l", "ml"].filter(u => !only || UNIT_GROUP[u] === UNIT_GROUP[only]).map(u => `<option value="${u}">${uName(u)}</option>`).join("");
-  if (only) sel.value = only;
-}
 function fmtQty(q, u){
-  q = +q || 0;
+  q = +q || 0; const neg = q < 0; q = Math.abs(q);
   const n = v => (+v.toFixed(3)).toLocaleString("ru-RU");
-  if (u === "g" && q >= 1000) return `${n(q / 1000)} ${uName("kg")} <small>(${n(q)} ${uName("g")})</small>`;
-  if (u === "ml" && q >= 1000) return `${n(q / 1000)} ${uName("l")} <small>(${n(q)} ${uName("ml")})</small>`;
-  return `${n(q)} ${uName(u)}`;
+  const s = u === "g" && q >= 1000 ? `${n(q / 1000)} ${uName("kg")}` : u === "ml" && q >= 1000 ? `${n(q / 1000)} ${uName("l")}` : `${n(q)} ${uName(u)}`;
+  return (neg ? "−" : "") + s;
 }
+const BIGU = {g: "kg", ml: "l", pcs: "pcs"}, SMALLU = {g: "g", ml: "ml", pcs: "pcs"};
+const itemById = id => (INV.items.find(i => i.id == id) || {});
+async function invApi(url, method = "GET", body){ const d = await bApi(url, method, body); if (d && d.items) { INV = d; POINTS = d.points; } return d; }
 async function loadStock(){
-  const d = await (await fetch("/api/stock")).json();
-  STOCK = d.items; POINTS = d.points;
-  const f = $("#stFilter"), cur = f.value;
-  f.innerHTML = `<option value="">${t("all_points")}</option>` + POINTS.map(p => `<option>${esc(p)}</option>`).join("");
-  f.value = cur;
-  const ps = $("#stPoint"), pcur = ps.value;
-  ps.innerHTML = POINTS.map(p => `<option>${esc(p)}</option>`).join("") + `<option value="">${t("no_point")}</option>`;
-  if (pcur || pcur === "") ps.value = pcur || POINTS[0] || "";
-  if (!$("#stUnit").options.length) unitOptions($("#stUnit"));
-  renderStock();
+  try { await invApi("/api/inv"); } catch (e) { $("#invBox").innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
+  if (!invMenu.length) bApi("/api/inv/menu").then(r => { invMenu = r.dishes || []; if (invTab === "dishes") renderInv(); }).catch(() => {});
+  renderInv();
 }
-function renderStock(){
-  const pf = $("#stFilter").value, q = $("#stSearch").value.trim().toLowerCase();
-  const rows = STOCK.filter(r => (!pf || r.point === pf) && (!q || (r.name + " " + (r.category || "")).toLowerCase().includes(q)));
-  const low = rows.filter(r => r.min_qty != null && r.qty <= r.min_qty).length;
-  $("#stTable").innerHTML = (low ? `<div class="card err">⚠️ ${t("st_low")}: ${low}</div>` : "") + (rows.length ? `<div class="card"><div class="md"><table>
-    <tr><th>${t("st_name")}</th><th>${t("st_cat")}</th><th>${t("point")}</th><th>${t("st_rest")}</th><th>${t("st_min")}</th><th></th></tr>
-    ${rows.map(r => `<tr class="${r.min_qty != null && r.qty <= r.min_qty ? "st-low" : ""}" id="st${r.id}"><td><b>${esc(r.name)}</b></td><td>${esc(r.category || "")}</td><td>${esc(r.point || "—")}</td>
-      <td>${fmtQty(r.qty, r.unit)}${r.min_qty != null && r.qty <= r.min_qty ? " ⚠️" : ""}</td><td>${r.min_qty != null ? fmtQty(r.min_qty, r.unit) : "—"}</td>
-      <td class="st-act"><button title="${t("st_in")}" data-a="in" data-id="${r.id}">＋</button><button title="${t("st_out")}" data-a="out" data-id="${r.id}">－</button><button title="${t("st_edit")}" data-a="edit" data-id="${r.id}">✎</button><button title="${t("st_del")}" data-a="del" data-id="${r.id}">🗑</button></td></tr>`).join("")}
-  </table></div></div>` : `<div class="card"><small>${t("st_empty")}</small></div>`);
-  document.querySelectorAll(".st-act button").forEach(b => b.onclick = () => stAction(b.dataset.a, +b.dataset.id));
+document.querySelectorAll("#invTabs button").forEach(b => b.onclick = () => { invTab = b.dataset.v; document.querySelectorAll("#invTabs button").forEach(x => x.classList.toggle("on", x === b)); renderInv(); });
+
+// строки «продукт — количество — (цена)»
+function lineRows(id, {small = false, price = false, kinds = null} = {}){
+  const box = $("#" + id), its = INV.items.filter(i => !kinds || kinds.includes(i.kind));
+  const add = (ln = {}) => { const r = document.createElement("div"); r.className = "lrow";
+    r.innerHTML = `<select class="dinp li"><option value="">— ${t("iv_item")} —</option>${its.map(i => `<option value="${i.id}" ${ln.item_id == i.id ? "selected" : ""}>${esc(i.name)}</option>`).join("")}</select>
+      <input class="dinp lq" inputmode="decimal" placeholder="${t("iv_qty")}" value="${ln.qty ?? ""}"><span class="lu"></span>
+      ${price ? `<input class="dinp lp" inputmode="decimal" placeholder="${t("iv_price")}">` : ""}<button class="copy lx" title="×">✕</button>`;
+    const upd = () => { const it = itemById(r.querySelector(".li").value); const u = it.unit ? (small ? SMALLU : BIGU)[it.unit] : "";
+      r.querySelector(".lu").textContent = u ? uName(u) : ""; r.dataset.u = u;
+      if (price && it.price && !r.querySelector(".lp").value) r.querySelector(".lp").placeholder = `${fmt(it.price)} ₸ / ${uName(BIGU[it.unit])}`; };
+    r.querySelector(".li").onchange = upd; r.querySelector(".lx").onclick = () => r.remove(); upd(); box.appendChild(r); };
+  box.innerHTML = ""; add();
+  return {add, get: () => [...box.querySelectorAll(".lrow")].map(r => ({item_id: +r.querySelector(".li").value, qty: dNum(r.querySelector(".lq").value), unit: r.dataset.u,
+    price: price ? dNum(r.querySelector(".lp").value) || null : undefined})).filter(l => l.item_id && l.qty > 0)};
 }
-async function stCall(url, method, body){
-  const r = await fetch(url, {method, headers:{"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : undefined});
-  const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.statusText); STOCK = d.items; renderStock();
-}
-function stAction(a, id){
-  const r = STOCK.find(x => x.id === id); if (!r) return;
-  if (a === "del") { if (confirm(t("st_confirm") + " «" + r.name + "»?")) stCall("/api/stock/" + id, "DELETE").catch(e => alert(e.message)); return; }
-  if (a === "edit") {
-    stEdit = id; $("#stName").value = r.name; $("#stCat").value = r.category || ""; $("#stQty").value = r.qty; unitOptions($("#stUnit")); $("#stUnit").value = r.unit;
-    $("#stMin").value = r.min_qty ?? ""; $("#stPoint").value = r.point || ""; $("#stSave").textContent = t("st_btn_save"); $("#stFormTitle").textContent = t("st_edit") + ": " + r.name;
-    $("#stCancel").style.display = ""; window.scrollTo({top: $("#stock").offsetTop - 80, behavior: "smooth"}); return;
+const invMsg = (html, err) => { const m = $("#invMsg"); m.className = err ? "err" : ""; m.innerHTML = html; if (!err) setTimeout(() => { if (m.innerHTML === html) m.innerHTML = ""; }, 3500); };
+async function invDo(url, body, okText){ try { await invApi(url, "POST", body); renderInv(); invMsg(okText.startsWith("✅") ? okText : "✅ " + okText); } catch (e) { invMsg(esc(e.message), true); } }
+const locOpts = (sel, withWh = true) => (withWh ? [INV.warehouse, ...INV.points] : INV.points).map(l => `<option ${l === sel ? "selected" : ""}>${esc(l)}</option>`).join("");
+
+function renderInv(){
+  if (!INV) return;
+  const box = $("#invBox"), L = INV.locations, costs = INV.costs || {};
+  let h = "";
+  if (invTab === "stock") {
+    h = `<div class="card"><h3>📦 ${t("iv_stock")}</h3>${INV.items.length ? `<div class="md" style="overflow-x:auto"><table class="mtab"><tr><th>${t("iv_item")}</th>${L.map(l => `<th>${esc(l)}</th>`).join("")}<th>${t("iv_price")}</th><th></th></tr>
+      ${INV.items.map(i => `<tr><td><b>${esc(i.name)}</b> <small>${i.kind === "semi" ? "🏭" : ""}</small></td>${L.map(l => { const q = (INV.stock[i.id] || {})[l] || 0; return `<td class="${q < 0 ? "pos" : ""}">${q ? fmtQty(q, i.unit) : "·"}</td>`; }).join("")}
+        <td>${costs[i.id] ? `${fmt(costs[i.id] * (i.unit === "pcs" ? 1 : 1000))} ₸/${uName(BIGU[i.unit])}` : "—"}</td><td class="st-act"><button data-idel="${i.id}" title="${t("st_del")}">🗑</button></td></tr>`).join("")}</table></div>` : `<small>${t("iv_noitems")}</small>`}</div>
+      <div class="card"><h3>➕ ${t("iv_newitem")}</h3><div class="invform"><input class="dinp" id="niName" placeholder="${t("iv_name")}">
+        <select class="dinp" id="niUnit"><option value="g">${t("iv_u_kg")}</option><option value="ml">${t("iv_u_l")}</option><option value="pcs">${t("iv_u_pcs")}</option></select>
+        <select class="dinp" id="niKind"><option value="raw">${t("iv_raw")}</option><option value="semi">${t("iv_semi")}</option></select>
+        <input class="dinp" id="niPrice" inputmode="decimal" placeholder="${t("iv_price_opt")}"><button class="main" id="niGo">${t("st_btn_add")}</button></div></div>
+      <details class="card"><summary><b>🧾 ${t("iv_moves")}</b></summary><div class="md" style="overflow-x:auto;margin-top:8px"><table><tr><th>${t("date")}</th><th>${t("iv_item")}</th><th>${t("iv_where")}</th><th>${t("iv_op")}</th><th style="text-align:right">${t("iv_qty")}</th><th>${t("st_note")}</th></tr>
+        ${INV.moves.map(m => `<tr><td>${dmy(m.day)}</td><td>${esc(m.name || "?")}</td><td>${esc(m.loc)}</td><td>${t("iv_k_" + m.kind)}</td><td style="text-align:right" class="${m.qty < 0 ? "pos" : "kpay"}">${m.qty > 0 ? "+" : ""}${fmtQty(m.qty, m.unit)}</td><td><small>${esc(m.note || "")}</small></td></tr>`).join("")}</table></div></details>`;
+  } else if (invTab === "in") {
+    h = `<div class="card"><h3>➕ ${t("iv_in_h")}</h3><p class="mute">${t("iv_in_hint")}</p><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><input type="date" class="dinp" id="dDayIn" value="${todayISO()}"><input class="dinp" id="noteIn" placeholder="${t("iv_note_sup")}" style="flex:1"></div>
+      <div id="linesIn"></div><div class="row" style="gap:8px;margin-top:8px"><button class="copy" style="float:none" id="addIn">+ ${t("iv_line")}</button><button class="main" id="goIn">📥 ${t("iv_in_go")}</button></div></div>`;
+  } else if (invTab === "prod") {
+    const rec = INV.recipes;
+    h = `<div class="card"><h3>🏭 ${t("iv_prod_h")}</h3>${rec.length ? `<div class="invform"><select class="dinp" id="prR">${rec.map(r => `<option value="${r.id}">${esc(itemById(r.item_id).name)}</option>`).join("")}</select>
+        <input class="dinp" id="prQ" inputmode="decimal" placeholder="${t("iv_made")}"><span class="lu" id="prU"></span><input class="dinp" id="prWho" placeholder="${t("iv_who")}"><button class="main" id="prGo">✅ ${t("iv_prod_go")}</button></div>
+        <small>${t("iv_prod_hint")}</small>` : `<small>${t("iv_norec")}</small>`}</div>
+      <div class="card"><h3>📋 ${t("iv_recipes")}</h3>${rec.map(r => { const it = itemById(r.item_id), c = costs[r.item_id];
+        return `<div class="rcard"><b>${esc(it.name)}</b> — ${fmtQty(r.out_qty, it.unit)}: ${r.ingredients.map(g => `${esc(itemById(g.item_id).name)} ${fmtQty(g.qty, itemById(g.item_id).unit)}`).join(", ")}
+          ${c ? `<small> · ${t("iv_cost")} ${fmt(c * (it.unit === "pcs" ? 1 : 1000))} ₸/${uName(BIGU[it.unit])}</small>` : ""} <button class="copy" style="float:none;padding:2px 8px" data-rdel="${r.id}">🗑</button></div>`; }).join("") || `<small>—</small>`}
+      <details style="margin-top:10px"><summary><b>➕ ${t("iv_newrec")}</b></summary><div class="invform" style="margin-top:8px"><select class="dinp" id="rcItem">${INV.items.map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join("")}</select>
+        <input class="dinp" id="rcQty" inputmode="decimal" placeholder="${t("iv_out")}"><span class="lu" id="rcU"></span></div><p class="mute" style="margin:6px 0">${t("iv_from")}</p><div id="linesRc"></div>
+        <div class="row" style="gap:8px;margin-top:8px"><button class="copy" style="float:none" id="addRc">+ ${t("iv_line")}</button><button class="main" id="goRc">${t("st_btn_save")}</button></div></details></div>`;
+  } else if (invTab === "ship") {
+    h = `<div class="card"><h3>🚚 ${t("iv_ship_h")}</h3><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><select class="dinp" id="shPt">${locOpts("", false)}</select><input type="date" class="dinp" id="dDaySh" value="${todayISO()}"></div>
+      <div id="linesSh"></div><div class="row" style="gap:8px;margin-top:8px"><button class="copy" style="float:none" id="addSh">+ ${t("iv_line")}</button><button class="main" id="goSh">🚚 ${t("iv_ship_go")}</button></div><small>${t("iv_ship_hint")}</small></div>`;
+  } else if (invTab === "count") {
+    const loc = INV._cntLoc || INV.points[0] || INV.warehouse;
+    h = `<div class="card"><h3>🧮 ${t("iv_cnt_h")}</h3><p class="mute">${t("iv_cnt_hint")}</p><div class="row" style="gap:8px;margin-bottom:8px"><select class="dinp" id="cnLoc">${locOpts(loc)}</select><input type="date" class="dinp" id="dDayCn" value="${todayISO()}"></div>
+      <div class="md" style="overflow-x:auto"><table><tr><th>${t("iv_item")}</th><th>${t("iv_calc")}</th><th>${t("iv_fact")}</th></tr>
+      ${INV.items.map(i => { const q = (INV.stock[i.id] || {})[loc] || 0; return `<tr><td><b>${esc(i.name)}</b></td><td>${fmtQty(q, i.unit)}</td><td><input class="dinp cq" data-ci="${i.id}" inputmode="decimal" placeholder="${uName(BIGU[i.unit])}" style="width:120px;text-align:right"></td></tr>`; }).join("")}</table></div>
+      <button class="main" id="goCn" style="margin-top:10px">💾 ${t("iv_cnt_go")}</button></div>`;
+  } else if (invTab === "dishes") {
+    h = `<div class="card"><h3>📋 ${t("iv_dish_h")}</h3><p class="mute">${t("iv_dish_hint")}</p>
+      <input class="dinp" id="dsName" list="dsList" placeholder="${t("iv_dish")}" style="width:100%;margin-bottom:8px"><datalist id="dsList">${invMenu.map(d => `<option value="${esc(d)}">`).join("")}</datalist>
+      <div id="linesDs"></div><div class="row" style="gap:8px;margin-top:8px"><button class="copy" style="float:none" id="addDs">+ ${t("iv_line")}</button><button class="main" id="goDs">${t("st_btn_save")}</button></div></div>
+      <div class="card"><h3>${t("iv_cards")} (${INV.dishes.length})</h3>${INV.dishes.map(d => { const c = d.ingredients.reduce((a, g) => a + (costs[g.item_id] || 0) * g.qty, 0);
+        return `<div class="rcard"><b>${esc(d.dish)}</b>: ${d.ingredients.map(g => `${esc(itemById(g.item_id).name)} ${fmtQty(g.qty, itemById(g.item_id).unit)}`).join(", ")}
+          ${c ? `<small> · ${t("iv_cost")} <b>${fmt(c)} ₸</b></small>` : ""} <button class="copy" style="float:none;padding:2px 8px" data-dedit="${d.id}">✎</button><button class="copy" style="float:none;padding:2px 8px" data-ddel="${d.id}">🗑</button></div>`; }).join("") || `<small>${t("iv_nocards")}</small>`}</div>`;
+  } else if (invTab === "ctl") {
+    h = `<div class="row" style="gap:8px;margin-bottom:10px"><div class="seg" id="ctlPer">${["today", "yesterday", "week", "month", "prev_month"].map(p => `<button data-p="${p}" class="${p === ctlPeriod ? "on" : ""}">${t({today: "p_today", yesterday: "p_yesterday", week: "p_week", month: "dd_month", prev_month: "dd_prev"}[p])}</button>`).join("")}</div></div><div id="ctlBox"><small>${t("loading")}</small></div>`;
   }
-  document.querySelectorAll(".st-moverow").forEach(e => e.remove());
-  const tr = document.createElement("tr"); tr.className = "st-moverow";
-  tr.innerHTML = `<td colspan="6"><div class="st-move"><b>${a === "in" ? "＋ " + t("st_in") : "－ " + t("st_out")}: ${esc(r.name)}</b>
-    <input type="number" step="any" min="0" placeholder="0" class="mvAmt"><select class="mvUnit"></select>
-    <input type="text" class="mvNote" placeholder="${t("st_note")}" style="width:180px;background:#03060d;border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:7px">
-    <button class="main mvOk" style="padding:7px 14px">OK</button><button class="copy mvX" style="float:none">${t("st_cancel")}</button></div></td>`;
-  $("#st" + id).after(tr);
-  unitOptions(tr.querySelector(".mvUnit"), r.unit); tr.querySelector(".mvAmt").focus();
-  tr.querySelector(".mvX").onclick = () => tr.remove();
-  const ok = () => { const v = parseFloat(tr.querySelector(".mvAmt").value); if (!(v > 0)) return;
-    stCall(`/api/stock/${id}/move`, "POST", {amount: a === "in" ? v : -v, unit: tr.querySelector(".mvUnit").value, note: tr.querySelector(".mvNote").value}).catch(e => alert(e.message)); };
-  tr.querySelector(".mvOk").onclick = ok; tr.querySelector(".mvAmt").onkeydown = e => { if (e.key === "Enter") ok(); };
+  box.innerHTML = h; bindInv();
 }
-function stReset(){ stEdit = null; ["#stName", "#stCat", "#stQty", "#stMin"].forEach(s => $(s).value = ""); $("#stSave").textContent = t("st_btn_add"); $("#stFormTitle").textContent = t("st_add"); $("#stCancel").style.display = "none"; }
-$("#stCancel").onclick = stReset;
-$("#stSave").onclick = async () => {
-  const name = $("#stName").value.trim(); if (!name) { $("#stName").focus(); return; }
-  const num = s => $(s).value === "" ? null : parseFloat($(s).value);
-  const body = {name, category: $("#stCat").value, qty: num("#stQty") || 0, unit: $("#stUnit").value, min_qty: num("#stMin"), point: $("#stPoint").value};
-  try { await stCall(stEdit ? "/api/stock/" + stEdit : "/api/stock", stEdit ? "PUT" : "POST", body); stReset(); } catch (e) { alert(e.message); }
-};
-$("#stName").onkeydown = $("#stQty").onkeydown = e => { if (e.key === "Enter") $("#stSave").click(); };
+function bindInv(){
+  const on = (s, f) => { const e = $(s); if (e) e.onclick = f; };
+  document.querySelectorAll("[data-idel]").forEach(b => b.onclick = async () => { if (!confirm(t("iv_del_q"))) return; await invApi("/api/inv/items/" + b.dataset.idel, "DELETE"); renderInv(); });
+  on("#niGo", () => { const unit = $("#niUnit").value, p = dNum($("#niPrice").value);
+    invDo("/api/inv/items", {name: $("#niName").value, unit, kind: $("#niKind").value, price: p || null}, t("b_saved")); });
+  if ($("#niPrice")) moneyInput($("#niPrice"));
+  if (invTab === "in") { const L = lineRows("linesIn", {price: true, kinds: ["raw", "semi"]}); on("#addIn", () => L.add());
+    on("#goIn", () => invDo("/api/inv/receive", {day: $("#dDayIn").value, note: $("#noteIn").value, lines: L.get()}, t("iv_in_ok"))); }
+  if (invTab === "ship") { const L = lineRows("linesSh"); on("#addSh", () => L.add());
+    on("#goSh", () => invDo("/api/inv/ship", {point: $("#shPt").value, day: $("#dDaySh").value, lines: L.get()}, t("iv_ship_ok"))); }
+  if (invTab === "prod") {
+    const pu = () => { const r = INV.recipes.find(x => x.id == ($("#prR") || {}).value); if ($("#prU")) $("#prU").textContent = r ? uName(BIGU[itemById(r.item_id).unit]) : ""; };
+    if ($("#prR")) { $("#prR").onchange = pu; pu(); }
+    on("#prGo", () => { const r = INV.recipes.find(x => x.id == $("#prR").value);
+      invDo("/api/inv/produce", {recipe_id: +$("#prR").value, qty: dNum($("#prQ").value), unit: BIGU[itemById(r.item_id).unit], who: $("#prWho").value}, t("iv_prod_ok")); });
+    document.querySelectorAll("[data-rdel]").forEach(b => b.onclick = async () => { if (!confirm(t("iv_del_q"))) return; await invApi("/api/inv/recipes/" + b.dataset.rdel, "DELETE"); renderInv(); });
+    if ($("#linesRc")) { const L = lineRows("linesRc"); on("#addRc", () => L.add());
+      const ru = () => { $("#rcU").textContent = uName(BIGU[itemById($("#rcItem").value).unit] || "pcs"); }; $("#rcItem").onchange = ru; ru();
+      on("#goRc", () => invDo("/api/inv/recipes", {item_id: +$("#rcItem").value, out_qty: dNum($("#rcQty").value), out_unit: BIGU[itemById($("#rcItem").value).unit], ingredients: L.get()}, t("b_saved"))); }
+  }
+  if (invTab === "count") {
+    $("#cnLoc").onchange = () => { INV._cntLoc = $("#cnLoc").value; renderInv(); };
+    on("#goCn", async () => { const loc = $("#cnLoc").value, lines = [...document.querySelectorAll(".cq")].filter(i => i.value.trim() !== "")
+        .map(i => ({item_id: +i.dataset.ci, qty: dNum(i.value) || 0, unit: BIGU[itemById(i.dataset.ci).unit]}));
+      if (!lines.length) return invMsg(t("iv_cnt_empty"), true);
+      try { const before = JSON.parse(JSON.stringify(INV.stock)); await invApi("/api/inv/count", "POST", {loc, day: $("#dDayCn").value, lines}); INV._cntLoc = loc; renderInv();
+        const diffs = lines.map(l => { const was = (before[l.item_id] || {})[loc] || 0, now = (INV.stock[l.item_id] || {})[loc] || 0, it = itemById(l.item_id);
+          return Math.abs(now - was) > 0.0001 ? `${esc(it.name)}: <b class="${now < was ? "pos" : "neg"}">${now < was ? t("iv_short") : t("iv_extra")} ${fmtQty(Math.abs(now - was), it.unit)}</b>` : ""; }).filter(Boolean);
+        invMsg("✅ " + t("iv_cnt_ok") + (diffs.length ? "<br>" + diffs.join("<br>") : " — " + t("iv_nodiff"))); } catch (e) { invMsg(esc(e.message), true); } });
+  }
+  if (invTab === "dishes") { const L = lineRows("linesDs", {small: true}); on("#addDs", () => L.add());
+    on("#goDs", () => invDo("/api/inv/dishes", {dish: $("#dsName").value, ingredients: L.get()}, t("b_saved")));
+    document.querySelectorAll("[data-ddel]").forEach(b => b.onclick = async () => { if (!confirm(t("iv_del_q"))) return; await invApi("/api/inv/dishes/" + b.dataset.ddel, "DELETE"); renderInv(); });
+    document.querySelectorAll("[data-dedit]").forEach(b => b.onclick = () => { const d = INV.dishes.find(x => x.id == b.dataset.dedit); $("#dsName").value = d.dish;
+      $("#linesDs").innerHTML = ""; d.ingredients.forEach(g => L.add({item_id: g.item_id, qty: +(g.qty).toFixed(3)})); window.scrollTo({top: $("#stock").offsetTop - 80, behavior: "smooth"}); }); }
+  if (invTab === "ctl") { document.querySelectorAll("#ctlPer button").forEach(b => b.onclick = () => { ctlPeriod = b.dataset.p; renderInv(); }); loadControl(); }
+}
+async function loadControl(){
+  let d; try { d = await bApi("/api/inv/control?period=" + ctlPeriod); } catch (e) { $("#ctlBox").innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
+  if (!$("#ctlBox")) return;
+  let h = !d.paloma ? `<div class="card err">${t("dd_nopaloma")}</div>` : "";
+  for (const [p, v] of Object.entries(d.points)) {
+    h += `<div class="card"><h3>📍 ${esc(p)} ${v.food_cost_pct != null ? `<small style="float:right">${t("iv_fc")}: <b>${v.food_cost_pct.toFixed(1)}%</b></small>` : ""}</h3>
+      ${v.rows.length ? `<div class="md" style="overflow-x:auto"><table class="mtab"><tr><th>${t("iv_item")}</th><th>${t("iv_shipped")}</th><th>${t("iv_need")}</th><th>${t("iv_left")}</th><th>${t("iv_cntdiff")}</th></tr>
+      ${v.rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td>${fmtQty(r.shipped, r.unit)}</td><td>${fmtQty(r.need, r.unit)}</td><td class="${r.stock < 0 ? "pos" : ""}">${fmtQty(r.stock, r.unit)}</td>
+        <td>${r.counted ? `<b class="${r.counted < 0 ? "pos" : "neg"}">${r.counted < 0 ? t("iv_short") : t("iv_extra")} ${fmtQty(Math.abs(r.counted), r.unit)}${r.counted_money ? ` · ${fmt(Math.abs(r.counted_money))} ₸` : ""}</b>` : "·"}</td></tr>`).join("")}</table></div>` : `<small>${t("iv_noctl")}</small>`}
+      ${v.no_card.length ? `<details style="margin-top:8px"><summary><small class="pos">⚠️ ${t("iv_nocard")} (${v.no_card.length})</small></summary><small>${v.no_card.slice(0, 40).map(x => `${esc(x.dish)} — ${fmt(x.qty)} ${t("u_pcs")}`).join(" · ")}</small></details>` : ""}
+      ${v.dishes.length ? `<details style="margin-top:6px"><summary><small>🍔 ${t("iv_dishcost")}</small></summary><div class="md"><table><tr><th>${t("iv_dish")}</th><th>${t("iv_sold")}</th><th>${t("iv_cost")}</th><th>${t("iv_fc")}</th></tr>
+        ${v.dishes.map(x => `<tr><td>${esc(x.dish)}</td><td>${fmt(x.qty)}${x.est ? "≈" : ""}</td><td>${fmt(x.cost)} ₸</td><td>${x.food_cost != null ? x.food_cost.toFixed(1) + "%" : "—"}</td></tr>`).join("")}</table></div></details>` : ""}
+    </div>`;
+  }
+  $("#ctlBox").innerHTML = h + `<small class="mute">${t("iv_ctl_hint")}</small>`;
+}
 // ---------- ДДС: приход / расход ----------
 let DDS = null, ddsPeriod = "month", ddsKind = "out", ddsEdit = null;
 const ddsMoney = v => `${fmt(v)} ₸`;
@@ -1154,6 +1251,18 @@ async function loadDds(){
     ddsSetKind(ddsKind); renderDds();
   } catch (e) { box.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
 }
+const firstOfMonth = () => todayISO().slice(0, 8) + "01";
+function salBlock(p){
+  const r = (DDS.rates || {})[p], ep = esc(p);
+  const form = (amt, start) => `<div class="psal"><input type="text" inputmode="decimal" class="dinp" data-rate="${ep}" value="${amt ? fmtIn(amt) : ""}" placeholder="${t("dd_rate_ph")}" autocomplete="off">
+      <input type="date" class="dinp" data-rfrom="${ep}" value="${start}" title="${t("dd_rate_from")}"><button class="main" data-rgo="${ep}">✓</button></div>
+      <small class="pm">${t("dd_rate_hint")}</small>`;
+  return `<div class="prate">${r && !SALEDIT[p] ? `<div class="pl"><span>👥 ${t("dd_rate")}</span><b>${fmt(r.amount)} ₸ <button class="copy" style="float:none;padding:2px 8px" data-redit="${ep}" title="${t("st_edit")}">✎</button></b></div>
+      <small class="pm">${t("dd_rate_since")} ${dmy(r.since)}</small>`
+    : `<div style="font-size:13px;margin-bottom:4px">👥 ${t("dd_rate")}:</div>` + form(r ? r.amount : 0, r ? todayISO() : firstOfMonth())}
+    <details class="pone"><summary><small>+ ${t("dd_once")}</small></summary><div class="psal"><input type="text" inputmode="decimal" class="dinp" data-sal="${ep}" placeholder="${t("dd_sal_ph")}" autocomplete="off"><button class="main" data-salgo="${ep}">+</button></div></details></div>`;
+}
+let SALEDIT = {};
 function ddsSalaryDay(){ const t0 = todayISO(); return t0 < DDS.from ? DDS.from : t0 > DDS.to ? DDS.to : t0; }
 function renderDds(){
   const d = DDS, cls = v => v >= 0 ? "neg" : "pos";
@@ -1172,7 +1281,7 @@ function renderDds(){
       ${v.out ? line("📤 " + t("dd_other_out"), v.out, "−") : ""}
       <div class="pnet"><span>${t("dd_profit")}</span><b class="${cls(n)}">${n < 0 ? "−" : ""}${fmt(Math.abs(n))} ₸</b></div>
       <small class="pm">${t("dd_margin")}: <b class="${cls(n)}">${m.toFixed(1)}%</b></small>
-      ${p !== null ? `<div class="psal"><input type="text" inputmode="decimal" class="dinp" data-sal="${esc(p)}" placeholder="${t("dd_sal_ph")}" autocomplete="off"><button class="main" data-salgo="${esc(p)}">+ ${t("dd_salary")}</button></div>` : ""}
+      ${p !== null ? salBlock(p) : ""}
     </div>`; };
   let h = `<div class="pgrid">${pts.map(([p, v]) => card(p, v, p)).join("")}${card(t("sh_total"), tot, null)}</div>`;
   if (!d.paloma) h += `<div class="card err" style="padding:10px 14px">${t("dd_nopaloma")}</div>`;
@@ -1182,11 +1291,17 @@ function renderDds(){
       ${d.days.map(x => `<tr><td><b>${dmy(x.date)}</b></td><td>${fmt(x.revenue + x.in_other)}</td><td>${fmt(x.buy)}</td><td>${fmt(x.out_other)}</td><td class="${cls(x.net)}"><b>${fmt(x.net)}</b></td></tr>`).join("")}</table></div></details>`;
   if (d.ops.length) h += `<details class="card"><summary><b>🧾 ${t("dd_ops")}</b> <small>(${d.ops.length})</small></summary><div class="md" style="overflow-x:auto;margin-top:8px"><table>
       <tr><th>${t("date")}</th><th>${t("dd_cat")}</th><th>${t("point")}</th><th style="text-align:right">${t("b_amt")}</th><th>${t("st_note")}</th><th></th></tr>
-      ${d.ops.map(o => `<tr><td>${dmy(o.date)}${o.monthly ? ` <small title="${t("dd_monthly")}">🔁</small>` : ""}</td><td>${o.kind === "in" ? "📥" : "📤"} ${esc(o.category)}</td><td>${esc(o.point || "—")}</td>
+      ${d.ops.map(o => `<tr><td>${o.monthly === 2 ? `${dmy(o.date_from).slice(0, 5)}–${dmy(o.date)}` : dmy(o.date)}${o.monthly === 1 ? ` <small title="${t("dd_monthly")}">🔁</small>` : ""}</td>
+        <td>${o.kind === "in" ? "📥" : "📤"} ${esc(o.category)}${o.monthly === 2 ? ` <small>${fmt(o.rate)} ₸ × ${o.days} ${t("h_days_n")}</small>` : ""}</td><td>${esc(o.point || "—")}</td>
         <td style="text-align:right" class="${o.kind === "in" ? "kpay" : ""}"><b>${o.kind === "in" ? "+" : "−"}${fmt(o.amount)} ₸</b></td><td>${esc(o.note || "")}</td>
-        <td class="st-act" style="white-space:nowrap"><button data-oe="${o.id}" title="${t("st_edit")}">✎</button><button data-od="${o.id}" title="${t("st_del")}">🗑</button></td></tr>`).join("")}</table></div></details>`;
+        <td class="st-act" style="white-space:nowrap">${o.monthly === 2 ? "" : `<button data-oe="${o.id}" title="${t("st_edit")}">✎</button>`}<button data-od="${o.id}" title="${t("st_del")}">🗑</button></td></tr>`).join("")}</table></div></details>`;
   const openOps = $("#ddsBox details:last-of-type")?.open;
   $("#ddsBox").innerHTML = h;
+  document.querySelectorAll("[data-rate]").forEach(inp => { moneyInput(inp); inp.onkeydown = e => { if (e.key === "Enter") document.querySelector(`[data-rgo="${CSS.escape(inp.dataset.rate)}"]`).click(); }; });
+  document.querySelectorAll("[data-redit]").forEach(b => b.onclick = () => { SALEDIT[b.dataset.redit] = true; renderDds(); });
+  document.querySelectorAll("[data-rgo]").forEach(b => b.onclick = async () => { const p = b.dataset.rgo;
+    const amt = dNum(document.querySelector(`[data-rate="${CSS.escape(p)}"]`).value), start = document.querySelector(`[data-rfrom="${CSS.escape(p)}"]`).value || todayISO();
+    b.disabled = true; try { await bApi("/api/dds/salary", "POST", {point: p, amount: amt, start}); SALEDIT[p] = false; await loadDds(); } catch (e) { alert(e.message); b.disabled = false; } });
   document.querySelectorAll("[data-sal]").forEach(inp => { moneyInput(inp); inp.onkeydown = e => { if (e.key === "Enter") document.querySelector(`[data-salgo="${CSS.escape(inp.dataset.sal)}"]`).click(); }; });
   document.querySelectorAll("[data-salgo]").forEach(b => b.onclick = async () => {
     const inp = document.querySelector(`[data-sal="${CSS.escape(b.dataset.salgo)}"]`), amt = dNum(inp.value);
@@ -1195,7 +1310,7 @@ function renderDds(){
     try { await bApi("/api/dds/ops", "POST", {day: ddsSalaryDay(), kind: "out", category: "Зарплата", point: b.dataset.salgo, amount: amt, note: ""}); await loadDds(); }
     catch (e) { alert(e.message); b.disabled = false; } });
   document.querySelectorAll("[data-od]").forEach(b => b.onclick = async () => { const o = DDS.ops.find(x => x.id == b.dataset.od);
-    if (!confirm(t("dd_del_q") + (o.monthly ? "\n" + t("dd_del_monthly") : ""))) return; await bApi("/api/dds/ops/" + o.id, "DELETE"); loadDds(); });
+    if (!confirm(o.monthly === 2 ? t("dd_del_rate") : t("dd_del_q") + (o.monthly ? "\n" + t("dd_del_monthly") : ""))) return; await bApi("/api/dds/ops/" + o.id, "DELETE"); loadDds(); });
   document.querySelectorAll("[data-oe]").forEach(b => b.onclick = () => { const o = DDS.ops.find(x => x.id == b.dataset.oe); ddsEdit = o.id; ddsSetKind(o.kind);
     $("#ddsCat").value = o.category; $("#ddsDay").value = o.day; $("#ddsOpPoint").value = o.point || ""; $("#ddsAmt").value = fmtIn(o.amount); $("#ddsNote").value = o.note || "";
     $("#ddsMonthly").checked = !!o.monthly; $("#ddsSave").textContent = t("st_btn_save"); $("#ddsCancel").hidden = false; $("#ddsMore").open = true;
@@ -1432,11 +1547,7 @@ function renderBuyDays(){
   $("#bNewSup").onkeydown = e => { if (e.key === "Enter") $("#bAddSup").click(); };
 }
 $("#bPdf").onclick = () => { window.location.href = "/api/purchases/pdf?" + bQuery() + "&lang=" + LANG; };
-$("#stFilter").onchange = renderStock; $("#stSearch").oninput = renderStock;
-$("#stAsk").onclick = () => {
-  document.querySelector('nav button[data-tab="hq"]').click();
-  $("#taskText").value = t("st_task") + ($("#stFilter").value ? " (" + $("#stFilter").value + ")" : ""); $("#taskText").focus();
-};
+
 
 
 // ---------- WhatsApp ----------
