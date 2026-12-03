@@ -1747,6 +1747,9 @@ async function sendTask(){
 }
 $("#sendBtn").onclick = sendTask;
 $("#taskText").addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey) { e.preventDefault(); sendTask(); }});
+// готовые задачи: нажали — задача сразу уходит команде
+$("#chips").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c || $("#sendBtn").disabled) return;
+  $("#taskText").value = c.textContent; $("#taskText").scrollIntoView({behavior: "smooth", block: "center"}); sendTask(); });
 
 // ---------- меню ----------
 let picked = [];
