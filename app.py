@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-03.7"
+APP_VERSION = "2026-12-03.8"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -749,8 +749,8 @@ def crm_status(body: StatusIn):
 
 
 @app.get("/api/crm/customers")
-def crm_customers(segment: str = "", q: str = ""):
-    return customers.customers_list(segment, q)
+def crm_customers(segment: str = "", q: str = "", sort: str = ""):
+    return customers.customers_list(segment, q, sort)
 
 
 @app.post("/api/crm/customers")
@@ -815,8 +815,11 @@ class GuestIn(BaseModel):
 
 
 @app.get("/api/crm/guest")
-def crm_guest(phone: str):
-    return customers.guest_card(phone)
+def crm_guest(phone: str, history: int = 0):
+    g = customers.guest_card(phone)
+    if history:
+        g["history"] = customers.guest_orders(phone)
+    return g
 
 
 @app.post("/api/crm/guest")

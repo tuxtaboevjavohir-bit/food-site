@@ -89,6 +89,11 @@ def set_name(phone: str, name: str):
         _run("UPDATE customers SET name = ?, name_ok = 1 WHERE id = ?", (name, c["id"]))
 
 
+def guest_orders(phone: str, limit: int = 20) -> list:
+    rows = _run("SELECT id, created, point, items, total, status FROM web_orders WHERE phone = ? ORDER BY id DESC LIMIT ?", (norm_phone(phone), limit), fetch="all")
+    return [dict(r, items=json.loads(r["items"] or "[]")) for r in rows]
+
+
 def guest_card(phone: str) -> dict:
     """Короткая карточка гостя: имя, заказы, бонусы, что любит."""
     c = customer(phone)
@@ -154,7 +159,20 @@ def segment_of(c: dict, s: dict) -> str:
     return "new"
 
 
-def customers_list(segment: str = "", q: str = "") -> dict:
+def _favorites_all() -> dict:
+    """phone -> [(блюдо, сколько раз)], по выполненным заказам."""
+    fav = {}
+    for r in _run("SELECT phone, items FROM web_orders WHERE status = 'done'", fetch="all"):
+        try:
+            d = fav.setdefault(r["phone"], {})
+            for l in json.loads(r["items"] or "[]"):
+                d[l["name"]] = d.get(l["name"], 0) + l.get("qty", 1)
+        except Exception:
+            pass
+    return {p: sorted(d.items(), key=lambda x: -x[1])[:3] for p, d in fav.items()}
+
+
+def customers_list(segment: str = "", q: str = "", sort: str = "") -> dict:
     s = settings()
     rows = _run("SELECT * FROM customers ORDER BY last_order DESC, id DESC", fetch="all")
     vip_line = sorted([r["total"] for r in rows if r["total"]], reverse=True)
@@ -170,6 +188,13 @@ def customers_list(segment: str = "", q: str = "") -> dict:
         if q and q.lower() not in f"{r['phone']} {r['name'] or ''}".lower():
             continue
         out.append(dict(r, segment=seg, vip=vip))
+    fav = _favorites_all()
+    for c in out:
+        c["favorites"] = [f"{n} ×{k}" for n, k in fav.get(c["phone"], [])]
+    if sort == "orders":
+        out.sort(key=lambda c: (-c["orders"], -c["total"]))
+    elif sort == "total":
+        out.sort(key=lambda c: -c["total"])
     return {"customers": out[:1000], "counts": counts}
 
 

@@ -585,7 +585,7 @@ const I18N = {
     cr_accept:"Принимать онлайн-заказы", cr_bonus_pct:"Бонус с заказа, %", cr_bonus_max:"Бонусами можно оплатить до, %", cr_fee:"Доставка, ₸", cr_free_from:"Бесплатная доставка от, ₸",
     cr_min_order:"Минимальный заказ, ₸", cr_sleep_days:"«Давно не заказывали» через, дней", cr_phone:"Телефон для клиентов", cr_hello:"Приветствие в меню",
     cr_gis:"Ссылка на отзывы 2GIS", cr_google:"Ссылка на отзывы Google", dd_bonus:"Бонусы",
-    g_unknown:"Имя неизвестно", g_wa_name:"из профиля WhatsApp", g_orders:"заказов", g_bonus:"бонусов", g_first:"ещё не заказывал", g_likes:"любит", g_hello:"👋 Обратиться по имени", g_edit:"Как зовут гостя?",
+    g_unknown:"Имя неизвестно", cr_sort_last:"Сначала недавние", cr_sort_orders:"Больше всего заказов", cr_sort_total:"Больше всего потратили", g_wa_name:"из профиля WhatsApp", g_orders:"заказов", g_bonus:"бонусов", g_first:"ещё не заказывал", g_likes:"любит", g_hello:"👋 Обратиться по имени", g_edit:"Как зовут гостя?",
     sh_checks:"чеков", sh_total:"Все точки", sh_share:"доля выручки",
     tab_buy:"Закуп", buy_h:"Закуп и оплаты поставщикам", b_pdf:"📄 Скачать PDF", b_new:"Новая запись", b_edit:"Изменить запись", b_k_buy:"📦 Закуп", b_k_pay:"💳 Оплата",
     b_amt:"Сумма, ₸", b_note:"Комментарий (накладная, что привезли)", b_hint:"«Закуп» — сколько привёз поставщик (долг растёт). «Оплата» — сколько вы ему заплатили (долг уменьшается).",
@@ -720,7 +720,7 @@ const I18N = {
     cr_accept:"Онлайн тапсырыс қабылдау", cr_bonus_pct:"Тапсырыстан бонус, %", cr_bonus_max:"Бонуспен төлеуге болады, % дейін", cr_fee:"Жеткізу, ₸", cr_free_from:"Тегін жеткізу, ₸ бастап",
     cr_min_order:"Ең аз тапсырыс, ₸", cr_sleep_days:"«Көптен бері алмаған», күннен кейін", cr_phone:"Клиенттерге телефон", cr_hello:"Мәзірдегі сәлемдесу",
     cr_gis:"2GIS пікір сілтемесі", cr_google:"Google пікір сілтемесі", dd_bonus:"Бонустар",
-    g_unknown:"Аты белгісіз", g_wa_name:"WhatsApp профилінен", g_orders:"тапсырыс", g_bonus:"бонус", g_first:"әлі тапсырыс бермеген", g_likes:"жақсы көреді", g_hello:"👋 Атымен жазу", g_edit:"Қонақтың аты кім?",
+    g_unknown:"Аты белгісіз", cr_sort_last:"Алдымен жаңалары", cr_sort_orders:"Ең көп тапсырыс", cr_sort_total:"Ең көп жұмсаған", g_wa_name:"WhatsApp профилінен", g_orders:"тапсырыс", g_bonus:"бонус", g_first:"әлі тапсырыс бермеген", g_likes:"жақсы көреді", g_hello:"👋 Атымен жазу", g_edit:"Қонақтың аты кім?",
     sh_checks:"чек", sh_total:"Барлық нүктелер", sh_share:"түсім үлесі",
     tab_buy:"Сатып алу", buy_h:"Жеткізушілерден сатып алу және төлемдер", b_pdf:"📄 PDF жүктеу", b_new:"Жаңа жазба", b_edit:"Жазбаны өзгерту", b_k_buy:"📦 Сатып алу", b_k_pay:"💳 Төлем",
     b_amt:"Сома, ₸", b_note:"Түсініктеме (жүкқұжат, не әкелді)", b_hint:"«Сатып алу» — жеткізуші қанша әкелді (қарыз өседі). «Төлем» — сіз қанша төледіңіз (қарыз азаяды).",
@@ -1864,14 +1864,20 @@ async function crmOrders(box){
   document.querySelectorAll("[data-os]").forEach(s => s.onchange = async () => { try { await bApi("/api/crm/status", "POST", {id: +s.dataset.os, status: s.value}); } catch (e) { alert(e.message); } loadCrm(); });
 }
 async function crmCust(box){
-  const d = await bApi(`/api/crm/customers?segment=${CRM.seg}&q=${encodeURIComponent(CRM.q)}`), S = SEGN();
+  const d = await bApi(`/api/crm/customers?segment=${CRM.seg}&q=${encodeURIComponent(CRM.q)}&sort=${CRM.sort || ""}`), S = SEGN();
   box.innerHTML = `<div class="seg" style="flex-wrap:wrap;margin-bottom:10px">${Object.keys(S).map(k => `<button data-sg="${k}" class="${CRM.seg === k ? "on" : ""}">${S[k]} (${d.counts[k] ?? 0})</button>`).join("")}</div>
-    <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><input class="dinp" id="cq" placeholder="🔍 ${t("cr_search")}" value="${esc(CRM.q)}" style="flex:1"><button class="copy" style="float:none" id="cImp">📥 ${t("cr_import")}</button></div>
-    <div class="card">${d.customers.length ? `<div class="md" style="overflow-x:auto"><table><tr><th>${t("cr_client")}</th><th>${t("cr_group")}</th><th>${t("cr_orders")}</th><th>${t("cr_spent")}</th><th>${t("dd_bonus") || "Бонусы"}</th><th>${t("cr_last")}</th><th></th></tr>
-      ${d.customers.map(c => `<tr><td><b>${esc(c.name || "—")}</b> <button class="copy" style="float:none;padding:1px 6px" data-nm-ed="${esc(c.phone)}" data-nm-old="${esc(c.name || "")}">✏️</button><br><small>+${esc(c.phone)}</small></td><td>${S[c.segment]}${c.vip ? " 👑" : ""}</td><td>${c.orders}</td><td>${fmt(c.total)} ₸</td><td>${fmt(c.bonus)}</td>
-        <td><small>${c.last_order ? dmy(c.last_order.slice(0, 10)) : "—"}</small></td><td><a class="copy" style="float:none;text-decoration:none" href="https://wa.me/${esc(c.phone)}" target="_blank">🟢</a></td></tr>`).join("")}</table></div>` : `<small>${t("cr_no_cust")}</small>`}</div>
+    <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><input class="dinp" id="cq" placeholder="🔍 ${t("cr_search")}" value="${esc(CRM.q)}" style="flex:1"><select class="dinp" id="cSort" style="flex:0 0 auto"><option value="">${t("cr_sort_last")}</option><option value="orders" ${CRM.sort === "orders" ? "selected" : ""}>${t("cr_sort_orders")}</option><option value="total" ${CRM.sort === "total" ? "selected" : ""}>${t("cr_sort_total")}</option></select><button class="copy" style="float:none" id="cImp">📥 ${t("cr_import")}</button></div>
+    <div class="card">${d.customers.length ? `<div class="md" style="overflow-x:auto"><table><tr><th>${t("cr_client")}</th><th>${t("cr_group")}</th><th>${t("cr_orders")}</th><th>${t("cr_spent")}</th><th>${t("dd_bonus") || "Бонусы"}</th><th>${t("g_likes")}</th><th>${t("cr_last")}</th><th></th></tr>
+      ${d.customers.map(c => `<tr><td><b>${esc(c.name || "—")}</b> <button class="copy" style="float:none;padding:1px 6px" data-nm-ed="${esc(c.phone)}" data-nm-old="${esc(c.name || "")}">✏️</button><br><small>+${esc(c.phone)}</small></td><td>${S[c.segment]}${c.vip ? " 👑" : ""}</td><td>${c.orders}</td><td>${fmt(c.total)} ₸</td><td>${fmt(c.bonus)}</td><td><small>${esc((c.favorites || []).join(", ")) || "—"}</small></td>
+        <td><small>${c.last_order ? dmy(c.last_order.slice(0, 10)) : "—"}</small></td><td style="white-space:nowrap"><button class="copy" style="float:none" data-hist="${esc(c.phone)}">🧾</button> <a class="copy" style="float:none;text-decoration:none" href="https://wa.me/${esc(c.phone)}" target="_blank">🟢</a></td></tr>
+        <tr hidden id="h${esc(c.phone)}"><td colspan="8"></td></tr>`).join("")}</table></div>` : `<small>${t("cr_no_cust")}</small>`}</div>
     <div class="card" id="impBox" hidden><h3>📥 ${t("cr_import")}</h3><p class="mute">${t("cr_import_h")}</p><textarea class="dinp" id="impT" rows="5" style="width:100%"></textarea><button class="main" id="impGo" style="margin-top:8px;padding:10px 20px">${t("cr_import_go")}</button><span id="impOut"></span></div>`;
   document.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => { CRM.seg = b.dataset.sg; loadCrm(); });
+  $("#cSort").onchange = () => { CRM.sort = $("#cSort").value; loadCrm(); };
+  document.querySelectorAll("[data-hist]").forEach(b => b.onclick = async () => { const row = $("#h" + b.dataset.hist); if (!row.hidden) { row.hidden = true; return; }
+    const g = await bApi(`/api/crm/guest?phone=${b.dataset.hist}&history=1`);
+    row.firstElementChild.innerHTML = g.history.length ? g.history.map(o => `<div><small>${dmy(o.created.slice(0, 10))} ${o.created.slice(11, 16)} · ${esc(o.point)} · ${CST[o.status]}</small> — ${o.items.map(l => `${l.qty}× ${esc(l.name)}`).join(", ")} — <b>${fmt(o.total)} ₸</b></div>`).join("") : `<small>${t("cr_no_orders")}</small>`;
+    row.hidden = false; });
   document.querySelectorAll("[data-nm-ed]").forEach(b => b.onclick = async () => { const n = prompt(t("g_edit"), b.dataset.nmOld); if (!n || !n.trim()) return; await bApi("/api/crm/guest", "POST", {phone: b.dataset.nmEd, name: n.trim()}); loadCrm(); });
   $("#cq").onkeydown = e => { if (e.key === "Enter") { CRM.q = $("#cq").value; loadCrm(); } };
   $("#cImp").onclick = () => { $("#impBox").hidden = false; $("#impT").focus(); };
