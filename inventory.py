@@ -24,6 +24,10 @@ def init():
     _run(f"CREATE TABLE IF NOT EXISTS inv_recipes (id {pk}, item_id INTEGER NOT NULL, out_qty REAL NOT NULL, ingredients TEXT NOT NULL, created TEXT)")
     _run(f"CREATE TABLE IF NOT EXISTS dish_cards (id {pk}, dish TEXT NOT NULL, ingredients TEXT NOT NULL, created TEXT)")
     _run("CREATE TABLE IF NOT EXISTS item_costs (name TEXT PRIMARY KEY, cost REAL NOT NULL, updated TEXT)")
+    try:  # состав себестоимости: [{name, amount}] — хлеб 100 ₸, соус 20 ₸…
+        _run("ALTER TABLE item_costs ADD COLUMN IF NOT EXISTS parts TEXT" if memory.USE_PG else "ALTER TABLE item_costs ADD COLUMN parts TEXT")
+    except Exception:
+        pass
     # один раз: перенести старый «Склад» (остатки по строкам) в новый учёт
     if not _run("SELECT v FROM settings WHERE k = 'inv_migrated_v1'", fetch="one"):
         try:
@@ -367,14 +371,32 @@ def sync_sales(sold_fn, max_days: int = 21) -> int:
 
 
 # ---------- себестоимость позиций и доход ----------
-def cost_set(name: str, cost) -> None:
-    """Себестоимость одной позиции кассы (₸ за 1 шт). Пусто или 0 — убрать."""
+def cost_set(name: str, cost, parts=None) -> None:
+    """Себестоимость одной позиции кассы (₸ за 1 шт). Если есть состав — сумма состава. Пусто или 0 — убрать."""
     name = (name or "").strip()
     if not name:
         return
+    parts = [{"name": str(x.get("name", "")).strip()[:60], "amount": round(float(x.get("amount") or 0), 2)}
+             for x in (parts or []) if str(x.get("name", "")).strip() and float(x.get("amount") or 0) > 0]
+    if parts:
+        cost = sum(x["amount"] for x in parts)
     _run("DELETE FROM item_costs WHERE LOWER(name) = LOWER(?)", (name,))
     if cost and float(cost) > 0:
-        _run("INSERT INTO item_costs(name, cost, updated) VALUES (?, ?, ?)", (name, float(cost), _now()))
+        _run("INSERT INTO item_costs(name, cost, updated, parts) VALUES (?, ?, ?, ?)", (name, float(cost), _now(), json.dumps(parts, ensure_ascii=False) if parts else None))
+
+
+def cost_parts() -> dict:
+    """{позиция в нижнем регистре: [{name, amount}]} и последняя цена каждого продукта (для подсказки)."""
+    out, last = {}, {}
+    for r in _run("SELECT name, parts, updated FROM item_costs WHERE parts IS NOT NULL ORDER BY updated", fetch="all"):
+        try:
+            ps = json.loads(r["parts"] or "[]")
+        except Exception:
+            ps = []
+        out[r["name"].strip().lower()] = ps
+        for x in ps:
+            last[x["name"]] = x["amount"]
+    return {"parts": out, "last": last}
 
 
 def costs_map() -> dict:
@@ -425,12 +447,14 @@ def profit(rev: dict, sold_days: dict, point: str = "") -> dict:
     for b in by_point.values():
         b["profit"] = b["rev"] - b["cogs"]
     tot = {k: sum(b[k] for b in by_point.values()) for k in ("rev", "cogs", "net", "covered", "profit")}
+    cp = cost_parts()
     lst = []
     for it in items.values():
+        it["parts"] = cp["parts"].get(it["name"].strip().lower(), [])
         it["cogs"] = (it["cost"] or 0) * it["qty"]
         it["price"] = it["net"] / it["qty"] if it["qty"] else 0
         it["pct"] = it["cost"] / it["price"] * 100 if it["cost"] and it["price"] else None
         lst.append(it)
     lst.sort(key=lambda x: -x["net"])
-    return {"days": days, "by_point": by_point, "total": tot, "items": lst,
+    return {"days": days, "by_point": by_point, "total": tot, "items": lst, "last_prices": cp["last"],
             "missing": sum(1 for x in lst if x["cost"] is None and x["net"] > 0)}

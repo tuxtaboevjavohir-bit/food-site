@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-04.1"
+APP_VERSION = "2026-12-04.2"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -1073,11 +1073,12 @@ def profit_get(period: str = "month", point: str = "", frm: str = "", to: str = 
 class CostIn(BaseModel):
     name: str
     cost: float = 0
+    parts: list[dict] = []
 
 
 @app.post("/api/profit/cost")
 def profit_cost(body: CostIn):
-    inventory.cost_set(body.name, body.cost)
+    inventory.cost_set(body.name, body.cost, body.parts)
     return {"ok": True}
 
 
