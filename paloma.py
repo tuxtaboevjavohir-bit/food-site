@@ -910,18 +910,107 @@ def _sold_acc(a, frm: date, to: date) -> dict:
     return out
 
 
+def _qty_metric(acc) -> str | None:
+    """Как касса называет «количество» (узнаём один раз)."""
+    if not _QTY_METRIC["tried"]:
+        try:
+            _sold_acc(acc, today(), today())
+        except Exception:
+            pass
+    return _QTY_METRIC["name"]
+
+
+def _sold_by_shift_acc(acc, a: date, b: date, cfg) -> tuple[dict, str]:
+    """{рабочий день: {позиция: {qty, net}}} по сменам кассы, как выручка. Возвращает (данные, способ)."""
+    names, m = item_names(acc), _qty_metric(acc)
+    prices = {} if m else item_prices(acc)
+    metrics = "net" + (f",{m}" if m else "")
+    out = {}
+
+    def add(bd, label, v):
+        x = out.setdefault(bd.isoformat(), {}).setdefault(label, {"qty": 0.0, "net": 0.0})
+        net = _num(v.get("net")) or 0
+        x["net"] += net
+        if m:
+            x["qty"] += _num(v.get(m)) or 0
+        else:
+            p = prices.get(label)
+            x["qty"] += round(net / p, 1) if p else 0
+    # 1) смена × позиция — точно как выручка
+    try:
+        resp = _metrics(acc, None, a - timedelta(days=1), min(b + timedelta(days=1), today()), metrics, "shift,item", 1000)
+        rows = resp.get("rows", [])
+        if rows and all(isinstance((r.get("dims") or {}).get("shift"), dict) and "item" in (r.get("dims") or {}) for r in rows[:5]):
+            for r in rows:
+                opened = _parse_dt(r["dims"]["shift"].get("opened_at"))
+                if not opened:
+                    continue
+                bd, _ = _biz_of_shift(opened, cfg)
+                if a <= bd <= b:
+                    label, rid = _dim(r, "item")
+                    add(bd, names.get(str(rid), label), r.get("values") or {})
+            return out, "shift"
+    except Exception:
+        pass
+    # 2) день × час × позиция: рабочий день = с начала первой смены до того же часа следующего дня
+    h0 = int(cfg[0]["start"]) if cfg else 9
+    out.clear()
+    d = a
+    while d <= b:
+        resp = _metrics(acc, None, d, min(d + timedelta(days=1), today()), metrics, "day,hour,item", 1000)
+        for r in resp.get("rows", []):
+            dims = r.get("dims") or {}
+            dd = hh = None
+            for k, v in dims.items():
+                if "day" in k or "date" in k:
+                    dd = _date_of(v)
+                elif "hour" in k:
+                    hh = _hour_of(v)
+            if dd is None or hh is None or "item" not in dims:
+                raise RuntimeError("касса не отдаёт продажи по часам")
+            bd = dd if hh >= h0 else dd - timedelta(days=1)
+            if bd == d:
+                label, rid = _dim(r, "item")
+                add(bd, names.get(str(rid), label), r.get("values") or {})
+        d += timedelta(days=1)
+    return out, "hour"
+
+
 def items_sold_days(date_from: str, date_to: str) -> dict:
-    """Продажи по позициям за каждый день: {день: {точка: {позиция: {qty, net}}}} (дни параллельно, каждый день в кэше)."""
+    """Продажи по позициям по рабочим дням (сменам), как выручка: {день: {точка: {позиция: {qty, net}}}}."""
     if not connected():
         return {"connected": False, "days": {}, "errors": []}
     a, b = date.fromisoformat(date_from), min(date.fromisoformat(date_to), today())
-    days = [(a + timedelta(days=i)).isoformat() for i in range((b - a).days + 1)][-62:]
-    out, errs = {}, []
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        for d, res in zip(days, pool.map(lambda x: items_sold(x, x), days)):
-            out[d] = res.get("points", {})
-            errs += res.get("errors", [])
-    return {"connected": True, "days": out, "errors": sorted(set(errs))}
+    if (b - a).days > 62:
+        a = b - timedelta(days=62)
+
+    def load():
+        cfg = shifts_cfg()
+        out, errs, modes = {}, [], set()
+
+        def one(acc):
+            try:
+                return _sold_by_shift_acc(acc, a, b, cfg)
+            except Exception as e:   # 3) запасной вариант — календарные дни
+                errs.append(f"{_point_name(acc)}: по сменам не получилось ({e}), считаю по календарным дням")
+                res, d = {}, a
+                while d <= b:
+                    res[d.isoformat()] = {k: {"qty": v["qty"], "net": v["net"]} for k, v in _sold_acc(acc, d, d).items()}
+                    d += timedelta(days=1)
+                return res, "day"
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            futs = [(acc, pool.submit(one, acc)) for acc in accounts()]
+        for acc, f in futs:
+            try:
+                data, mode = f.result()
+                modes.add(mode)
+                for day, items in data.items():
+                    out.setdefault(day, {})[_point_name(acc)] = items
+            except Exception as e:
+                errs.append(f"{_point_name(acc)}: {e}")
+        return {"connected": True, "days": out, "errors": errs, "mode": ",".join(sorted(modes))}
+    recent = b >= today() - timedelta(days=1)
+    return _cached(f"soldsh:{a}:{b}", load, 120 if recent else 3600, stale=900)
 
 
 def items_sold(date_from: str, date_to: str) -> dict:

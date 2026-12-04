@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-04.5"
+APP_VERSION = "2026-12-04.6"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -1062,11 +1062,12 @@ def profit_get(period: str = "month", point: str = "", frm: str = "", to: str = 
         sd = paloma.items_sold_days(a, b)
         errs += sd.get("errors", [])
         sold = sd.get("days", {})
+        mode = sd.get("mode", "")
     except Exception as e:
-        rev, sold = {}, {}
+        rev, sold, mode = {}, {}, ""
         errs.append(str(e))
     rep = inventory.profit(rev, sold, point)
-    rep.update({"from": a, "to": b, "paloma": paloma.connected(), "errors": errs, "points": memory.points()})
+    rep.update({"from": a, "to": b, "paloma": paloma.connected(), "errors": errs, "points": memory.points(), "sold_mode": mode})
     return rep
 
 
