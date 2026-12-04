@@ -432,7 +432,9 @@ def profit(rev: dict, sold_days: dict, point: str = "") -> dict:
             for name, v in ((sold_days.get(day) or {}).get(p) or {}).items():
                 q, n = v.get("qty") or 0, v.get("net") or 0
                 c = cm.get(name.strip().lower())
-                it = items.setdefault(name, {"name": name, "qty": 0.0, "net": 0.0, "cost": c[0] if c else None, "source": c[1] if c else None})
+                key = " ".join(name.lower().split())  # «Донер Куриный» и «Донер куриный» — одна позиция
+                it = items.setdefault(key, {"name": name, "qty": 0.0, "net": 0.0, "cost": c[0] if c else None, "source": c[1] if c else None, "_v": {}})
+                it["_v"][name] = it["_v"].get(name, 0) + q
                 it["qty"] += q
                 it["net"] += n
                 net += n
@@ -450,6 +452,11 @@ def profit(rev: dict, sold_days: dict, point: str = "") -> dict:
     cp = cost_parts()
     lst = []
     for it in items.values():
+        v = it.pop("_v", {})
+        if v:
+            it["name"] = max(v, key=v.get)  # показываем написание, которое продаётся чаще
+            if len(v) > 1:
+                it["variants"] = sorted(v)
         it["parts"] = cp["parts"].get(it["name"].strip().lower(), [])
         it["cogs"] = (it["cost"] or 0) * it["qty"]
         it["price"] = it["net"] / it["qty"] if it["qty"] else 0
