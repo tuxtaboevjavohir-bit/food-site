@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-04.2"
+APP_VERSION = "2026-12-04.3"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -1080,6 +1080,42 @@ class CostIn(BaseModel):
 def profit_cost(body: CostIn):
     inventory.cost_set(body.name, body.cost, body.parts)
     return {"ok": True}
+
+
+@app.post("/api/profit/import")
+async def profit_import(files: list[UploadFile] = File(...), names: str = Form("[]")):
+    """Excel / скриншот / фото себестоимости → черновик для проверки (ничего не сохраняет)."""
+    import json as _json
+    got = []
+    for f in files:
+        data = await f.read()
+        if len(data) > 20 * 1024 * 1024:
+            raise HTTPException(400, f"Файл {f.filename} больше 20 МБ")
+        got.append((data, f.content_type or "", f.filename or ""))
+    try:
+        known = [str(x) for x in _json.loads(names or "[]")][:600]
+    except Exception:
+        known = []
+    known = sorted(set(known) | {r["name"] for r in memory._run("SELECT name FROM item_costs", fetch="all")})
+    try:
+        items = agents.recognize_costs(got, known)
+    except Exception as e:
+        raise HTTPException(500, f"Не удалось прочитать файл: {e}")
+    return {"items": items, "known": known, "demo": agents.demo_mode()}
+
+
+class CostsBulkIn(BaseModel):
+    items: list[dict]
+
+
+@app.post("/api/profit/costs")
+def profit_costs_bulk(body: CostsBulkIn):
+    n = 0
+    for x in body.items:
+        if str(x.get("name", "")).strip() and (float(x.get("cost") or 0) > 0 or x.get("parts")):
+            inventory.cost_set(x["name"], x.get("cost") or 0, x.get("parts") or [])
+            n += 1
+    return {"saved": n}
 
 
 class SalaryIn(BaseModel):

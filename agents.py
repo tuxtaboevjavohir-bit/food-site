@@ -248,6 +248,93 @@ def recognize_menu(images: list[tuple[bytes, str]]) -> list[dict]:
     return items
 
 
+COST_PROMPT = (
+    "Это таблица себестоимости блюд фастфуда (Excel, скриншот или фото). Извлеки все блюда.\n"
+    "Верни ТОЛЬКО JSON-массив: [{\"name\": \"блюдо как в файле\", \"match\": \"точное название из списка позиций кассы или null\", "
+    "\"cost\": себестоимость 1 порции числом в тенге, \"parts\": [{\"name\": \"продукт\", \"amount\": тенге на 1 порцию}]}].\n"
+    "Если в файле расписан состав (хлеб, соус, мясо…) — заполни parts суммами в тенге на 1 порцию; если указаны граммы и цена за кг — пересчитай в тенге. "
+    "Если состава нет — parts = []. cost = сумма parts, если parts есть. Итоговые строки (ИТОГО, всего) не считай блюдами. "
+    "Не выдумывай: чего нет в файле — не добавляй. Цены продажи — это НЕ себестоимость.\n"
+    "match подбирай по смыслу (регистр, сокращения, размер порции), только если уверен.\nПозиции кассы:\n"
+)
+
+
+def _sheet_text(data: bytes, filename: str) -> str:
+    """xlsx/xls/csv → текст таблицы (строки через перевод строки, ячейки через ' | ')."""
+    fn = (filename or "").lower()
+    if fn.endswith((".csv", ".txt")):
+        for enc in ("utf-8-sig", "cp1251"):
+            try:
+                return data.decode(enc)
+            except UnicodeDecodeError:
+                continue
+        return data.decode("utf-8", "ignore")
+    import io
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+    out = []
+    for ws in wb.worksheets:
+        out.append(f"### Лист: {ws.title}")
+        for row in ws.iter_rows(values_only=True):
+            cells = ["" if v is None else (f"{v:g}" if isinstance(v, float) else str(v)).strip() for v in row]
+            if any(cells):
+                out.append(" | ".join(cells).rstrip(" |"))
+    return "\n".join(out)
+
+
+def _costs_guess(text: str) -> list[dict]:
+    """Без ИИ: строки вида «Название | … | число» → название и последнее число как себестоимость."""
+    out = []
+    for line in text.splitlines():
+        cells = [c.strip() for c in re.split(r"\s*[|;\t]\s*|,(?=\D)", line) if c.strip()]
+        name = next((c for c in cells if re.search(r"[A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]", c)), None)
+        nums = [float(c.replace(" ", "").replace(",", ".")) for c in cells if re.fullmatch(r"[\d\s]+([.,]\d+)?", c)]
+        if name and nums and not re.search(r"итог|всего|total|лист", name, re.I) and 0 < nums[-1] < 100000:
+            out.append({"name": name, "match": None, "cost": nums[-1], "parts": []})
+    return out
+
+
+def recognize_costs(files: list[tuple[bytes, str, str]], known: list[str]) -> list[dict]:
+    """files — (байты, mime, имя файла): Excel/CSV, скриншоты, фото, PDF. Возвращает [{name, match, cost, parts}]."""
+    import difflib
+    items = []
+    for data, mime, fn in files:
+        is_sheet = (fn or "").lower().endswith((".xlsx", ".xlsm", ".csv", ".txt")) or data[:2] == b"PK"
+        text = _sheet_text(data, fn) if is_sheet else ""
+        if demo_mode():
+            items += _costs_guess(text) if text else [{"name": "Шаурма (демо)", "match": None, "cost": 250,
+                                                      "parts": [{"name": "Хлеб", "amount": 100}, {"name": "Мясо", "amount": 150}]}]
+            continue
+        prompt = COST_PROMPT + "\n".join(known[:400])
+        if text:
+            content = [{"type": "text", "text": "Таблица из файла " + fn + ":\n" + text[:60000] + "\n\n" + prompt}]
+        else:
+            b64 = base64.b64encode(data).decode()
+            if mime == "application/pdf" or data[:5] == b"%PDF-":
+                block = {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": b64}}
+            else:
+                block = {"type": "image", "source": {"type": "base64", "media_type": mime if mime in ("image/jpeg", "image/png", "image/webp", "image/gif") else "image/jpeg", "data": b64}}
+            content = [block, {"type": "text", "text": prompt}]
+        parsed = _extract_json(_ask("Ты точно переносишь таблицы себестоимости блюд в JSON.", content, 12000))
+        if isinstance(parsed, dict):
+            parsed = parsed.get("items", [])
+        items += [x for x in parsed if isinstance(x, dict) and x.get("name")]
+    low = {k.lower(): k for k in known}
+    for x in items:
+        x["parts"] = [p for p in (x.get("parts") or []) if p.get("name") and (p.get("amount") or 0) > 0]
+        if x["parts"]:
+            x["cost"] = round(sum(float(p["amount"]) for p in x["parts"]), 2)
+        x["cost"] = float(x.get("cost") or 0)
+        m = x.get("match")
+        if not m or m not in known:
+            m = low.get(str(x["name"]).strip().lower())
+            if not m:
+                close = difflib.get_close_matches(str(x["name"]).strip().lower(), list(low), n=1, cutoff=0.75)
+                m = low[close[0]] if close else None
+        x["match"] = m
+    return items
+
+
 # ------------------------------------------------------------------ демо-ответы
 def _demo_plan(task: str):
     t = task.lower()
