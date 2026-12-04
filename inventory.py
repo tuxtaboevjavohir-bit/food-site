@@ -23,6 +23,7 @@ def init():
          "kind TEXT NOT NULL, ref TEXT, note TEXT, price REAL, created TEXT)")
     _run(f"CREATE TABLE IF NOT EXISTS inv_recipes (id {pk}, item_id INTEGER NOT NULL, out_qty REAL NOT NULL, ingredients TEXT NOT NULL, created TEXT)")
     _run(f"CREATE TABLE IF NOT EXISTS dish_cards (id {pk}, dish TEXT NOT NULL, ingredients TEXT NOT NULL, created TEXT)")
+    _run("CREATE TABLE IF NOT EXISTS item_costs (name TEXT PRIMARY KEY, cost REAL NOT NULL, updated TEXT)")
     # один раз: перенести старый «Склад» (остатки по строкам) в новый учёт
     if not _run("SELECT v FROM settings WHERE k = 'inv_migrated_v1'", fetch="one"):
         try:
@@ -363,3 +364,73 @@ def sync_sales(sold_fn, max_days: int = 21) -> int:
         return done
     finally:
         _sync_lock.release()
+
+
+# ---------- себестоимость позиций и доход ----------
+def cost_set(name: str, cost) -> None:
+    """Себестоимость одной позиции кассы (₸ за 1 шт). Пусто или 0 — убрать."""
+    name = (name or "").strip()
+    if not name:
+        return
+    _run("DELETE FROM item_costs WHERE LOWER(name) = LOWER(?)", (name,))
+    if cost and float(cost) > 0:
+        _run("INSERT INTO item_costs(name, cost, updated) VALUES (?, ?, ?)", (name, float(cost), _now()))
+
+
+def costs_map() -> dict:
+    """{название в нижнем регистре: (себестоимость, источник)}. Своя цифра важнее техкарты."""
+    out = {}
+    uc = unit_costs()
+    for d in dishes():
+        total, ok = 0.0, bool(d["ingredients"])
+        for ing in d["ingredients"]:
+            c = uc.get(ing["item_id"])
+            if c is None:
+                ok = False
+                break
+            total += c * ing["qty"]
+        if ok and total > 0:
+            out[d["dish"].strip().lower()] = (total, "card")
+    for r in _run("SELECT name, cost FROM item_costs", fetch="all"):
+        out[r["name"].strip().lower()] = (r["cost"], "manual")
+    return out
+
+
+def profit(rev: dict, sold_days: dict, point: str = "") -> dict:
+    """rev = {точка: {день: выручка}}, sold_days = {день: {точка: {позиция: {qty, net}}}}.
+    Доход = выручка − себестоимость проданного (кол-во × себестоимость позиции)."""
+    cm = costs_map()
+    pts = [p for p in memory.points() if not point or p == point]
+    days, items, by_point = [], {}, {p: {"rev": 0.0, "cogs": 0.0, "net": 0.0, "covered": 0.0} for p in pts}
+    for day in sorted(set(sold_days) | {d for p in pts for d in (rev.get(p) or {})}):
+        row = {"day": day, "rev": 0.0, "cogs": 0.0, "net": 0.0, "covered": 0.0}
+        for p in pts:
+            r = (rev.get(p) or {}).get(day, 0) or 0
+            cogs = net = cov = 0.0
+            for name, v in ((sold_days.get(day) or {}).get(p) or {}).items():
+                q, n = v.get("qty") or 0, v.get("net") or 0
+                c = cm.get(name.strip().lower())
+                it = items.setdefault(name, {"name": name, "qty": 0.0, "net": 0.0, "cost": c[0] if c else None, "source": c[1] if c else None})
+                it["qty"] += q
+                it["net"] += n
+                net += n
+                if c:
+                    cogs += c[0] * q
+                    cov += n
+            for k, v in (("rev", r), ("cogs", cogs), ("net", net), ("covered", cov)):
+                by_point[p][k] += v
+                row[k] += v
+        row["profit"] = row["rev"] - row["cogs"]
+        days.append(row)
+    for b in by_point.values():
+        b["profit"] = b["rev"] - b["cogs"]
+    tot = {k: sum(b[k] for b in by_point.values()) for k in ("rev", "cogs", "net", "covered", "profit")}
+    lst = []
+    for it in items.values():
+        it["cogs"] = (it["cost"] or 0) * it["qty"]
+        it["price"] = it["net"] / it["qty"] if it["qty"] else 0
+        it["pct"] = it["cost"] / it["price"] * 100 if it["cost"] and it["price"] else None
+        lst.append(it)
+    lst.sort(key=lambda x: -x["net"])
+    return {"days": days, "by_point": by_point, "total": tot, "items": lst,
+            "missing": sum(1 for x in lst if x["cost"] is None and x["net"] > 0)}

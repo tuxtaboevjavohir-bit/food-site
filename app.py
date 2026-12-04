@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-03.9"
+APP_VERSION = "2026-12-04.1"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -1049,6 +1049,36 @@ def dds_get(period: str = "month", point: str = "", frm: str = "", to: str = "")
     rep = memory.dds_report(a, b, point, rev)
     rep.update({"paloma": on, "errors": errs, "points": memory.points()})
     return rep
+
+
+@app.get("/api/profit")
+def profit_get(period: str = "month", point: str = "", frm: str = "", to: str = ""):
+    a, b = _dds_range(period, frm, to)
+    errs = []
+    try:
+        rv = paloma.revenue(a, b)
+        rev = {p: {d: v["total"] for d, v in dd.items()} for p, dd in rv.get("points", {}).items()}
+        errs += rv.get("errors", [])
+        sd = paloma.items_sold_days(a, b)
+        errs += sd.get("errors", [])
+        sold = sd.get("days", {})
+    except Exception as e:
+        rev, sold = {}, {}
+        errs.append(str(e))
+    rep = inventory.profit(rev, sold, point)
+    rep.update({"from": a, "to": b, "paloma": paloma.connected(), "errors": errs, "points": memory.points()})
+    return rep
+
+
+class CostIn(BaseModel):
+    name: str
+    cost: float = 0
+
+
+@app.post("/api/profit/cost")
+def profit_cost(body: CostIn):
+    inventory.cost_set(body.name, body.cost)
+    return {"ok": True}
 
 
 class SalaryIn(BaseModel):

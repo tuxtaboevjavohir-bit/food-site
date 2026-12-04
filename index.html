@@ -366,7 +366,7 @@
   <!-- ДДС -->
   <section id="dds" class="tab">
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
-      <h2 style="margin:0" data-i18n="dd_h">💵 ДДС — приход и расход</h2>
+      <div class="seg" id="ddsMode"><button data-m="dds" class="on">💵 <span data-i18n="tab_dds">ДДС</span></button><button data-m="cost" data-i18n="pf_h">🧮 Себестоимость и доход</button></div>
       <div class="row" style="gap:8px;flex-wrap:wrap">
         <div class="seg" id="ddsPeriod"><button data-p="today" data-i18n="p_today">Сегодня</button><button data-p="yesterday" data-i18n="p_yesterday">Вчера</button><button data-p="week" data-i18n="p_week">Неделя</button><button data-p="month" class="on" data-i18n="dd_month">Этот месяц</button><button data-p="prev_month" data-i18n="dd_prev">Прошлый месяц</button><button data-p="custom" data-i18n="dd_custom">Даты</button></div>
         <span id="ddsRange" hidden><input type="date" id="ddsFrom" class="dinp"> — <input type="date" id="ddsTo" class="dinp"></span>
@@ -374,6 +374,7 @@
       </div>
     </div>
     <div id="ddsBox"></div>
+    <div id="pfBox" hidden></div>
     <details class="card" id="ddsMore">
       <summary><b data-i18n="dd_more">➕ Другие расходы и доходы</b> <small data-i18n="dd_more_hint">аренда, коммуналка, налоги… (необязательно)</small></summary>
       <div class="ddform">
@@ -586,6 +587,11 @@ const I18N = {
     cr_min_order:"Минимальный заказ, ₸", cr_sleep_days:"«Давно не заказывали» через, дней", cr_phone:"Телефон для клиентов", cr_hello:"Приветствие в меню",
     cr_gis:"Ссылка на отзывы 2GIS", cr_google:"Ссылка на отзывы Google", dd_bonus:"Бонусы",
     g_unknown:"Имя неизвестно", cr_sort_last:"Сначала недавние", cr_sort_orders:"Больше всего заказов", cr_sort_total:"Больше всего потратили", g_wa_name:"из профиля WhatsApp", g_orders:"заказов", g_bonus:"бонусов", g_first:"ещё не заказывал", g_likes:"любит", g_hello:"👋 Обратиться по имени", g_edit:"Как зовут гостя?",
+    pf_h:"🧮 Себестоимость и доход", pf_loading:"Считаю продажи по позициям… (за месяц первый раз до минуты)", pf_rev:"Выручка", pf_cogs:"Себестоимость", pf_profit:"Доход",
+    pf_food:"Себестоимость от выручки", pf_cov:"себестоимость известна для", pf_no_paloma:"Касса Paloma не подключена — продаж нет.",
+    pf_missing:"У {n} проданных позиций нет себестоимости", pf_missing_h:"Пока не заполните, доход будет завышен. Нажмите «Без себестоимости» ниже и впишите цифры.",
+    pf_by_day:"По дням", pf_items:"Позиции", pf_items_h:"Впишите себестоимость одной штуки (сколько стоят продукты на 1 порцию) и нажмите Enter. Если есть техкарта на складе — посчитается сама.",
+    pf_f_miss:"Без себестоимости", pf_search:"позиция", pf_item:"Позиция", pf_qty:"Продано", pf_price:"Цена", pf_cost1:"Себестоимость 1 шт", pf_card:"по техкарте", pf_none:"Нет продаж за период", pf_pct:"% от цены",
     sh_checks:"чеков", sh_total:"Все точки", sh_share:"доля выручки",
     tab_buy:"Закуп", buy_h:"Закуп и оплаты поставщикам", b_pdf:"📄 Скачать PDF", b_new:"Новая запись", b_edit:"Изменить запись", b_k_buy:"📦 Закуп", b_k_pay:"💳 Оплата",
     b_amt:"Сумма, ₸", b_note:"Комментарий (накладная, что привезли)", b_hint:"«Закуп» — сколько привёз поставщик (долг растёт). «Оплата» — сколько вы ему заплатили (долг уменьшается).",
@@ -721,6 +727,11 @@ const I18N = {
     cr_min_order:"Ең аз тапсырыс, ₸", cr_sleep_days:"«Көптен бері алмаған», күннен кейін", cr_phone:"Клиенттерге телефон", cr_hello:"Мәзірдегі сәлемдесу",
     cr_gis:"2GIS пікір сілтемесі", cr_google:"Google пікір сілтемесі", dd_bonus:"Бонустар",
     g_unknown:"Аты белгісіз", cr_sort_last:"Алдымен жаңалары", cr_sort_orders:"Ең көп тапсырыс", cr_sort_total:"Ең көп жұмсаған", g_wa_name:"WhatsApp профилінен", g_orders:"тапсырыс", g_bonus:"бонус", g_first:"әлі тапсырыс бермеген", g_likes:"жақсы көреді", g_hello:"👋 Атымен жазу", g_edit:"Қонақтың аты кім?",
+    pf_h:"🧮 Өзіндік құн және табыс", pf_loading:"Позициялар бойынша сатылым есептелуде… (ай үшін алғаш минутқа дейін)", pf_rev:"Түсім", pf_cogs:"Өзіндік құн", pf_profit:"Табыс",
+    pf_food:"Түсімнен өзіндік құн", pf_cov:"өзіндік құн белгілі", pf_no_paloma:"Paloma кассасы қосылмаған — сатылым жоқ.",
+    pf_missing:"Сатылған {n} позицияның өзіндік құны жоқ", pf_missing_h:"Толтырмайынша табыс асып көрсетіледі. Төменде «Өзіндік құнсыз» басып, сандарды жазыңыз.",
+    pf_by_day:"Күндер бойынша", pf_items:"Позициялар", pf_items_h:"Бір порцияның өзіндік құнын жазып, Enter басыңыз. Қоймада техкарта болса — өзі есептеледі.",
+    pf_f_miss:"Өзіндік құнсыз", pf_search:"позиция", pf_item:"Позиция", pf_qty:"Сатылды", pf_price:"Бағасы", pf_cost1:"1 дана өзіндік құны", pf_card:"техкарта бойынша", pf_none:"Кезеңде сатылым жоқ", pf_pct:"Бағадан %",
     sh_checks:"чек", sh_total:"Барлық нүктелер", sh_share:"түсім үлесі",
     tab_buy:"Сатып алу", buy_h:"Жеткізушілерден сатып алу және төлемдер", b_pdf:"📄 PDF жүктеу", b_new:"Жаңа жазба", b_edit:"Жазбаны өзгерту", b_k_buy:"📦 Сатып алу", b_k_pay:"💳 Төлем",
     b_amt:"Сома, ₸", b_note:"Түсініктеме (жүкқұжат, не әкелді)", b_hint:"«Сатып алу» — жеткізуші қанша әкелді (қарыз өседі). «Төлем» — сіз қанша төледіңіз (қарыз азаяды).",
@@ -1289,7 +1300,49 @@ function ddsSetKind(k){ ddsKind = k; document.querySelectorAll("#ddsKind button"
   const cats = DDS ? (k === "in" ? DDS.cats_in : DDS.cats_out) : [];
   const cur = $("#ddsCat").value; $("#ddsCat").innerHTML = cats.map(c => `<option>${esc(c)}</option>`).join(""); if (cats.includes(cur)) $("#ddsCat").value = cur; }
 document.querySelectorAll("#ddsKind button").forEach(b => b.onclick = () => ddsSetKind(b.dataset.k));
+let DDSMODE = "dds", PF = null, PFQ = "", PFF = "all";
+document.querySelectorAll("#ddsMode button").forEach(b => b.onclick = () => { DDSMODE = b.dataset.m;
+  document.querySelectorAll("#ddsMode button").forEach(x => x.classList.toggle("on", x === b));
+  $("#ddsBox").hidden = $("#ddsMore").hidden = DDSMODE === "cost"; $("#pfBox").hidden = DDSMODE !== "cost"; loadDds(); });
+async function loadProfit(){
+  const box = $("#pfBox"); if (!PF) box.innerHTML = `<div class="card"><small>${t("pf_loading")}</small></div>`;
+  try { PF = await bApi(`/api/profit?${ddsQuery()}&point=${encodeURIComponent($("#ddsPoint").value)}`);
+    if (!$("#ddsPoint").options.length) { $("#ddsPoint").innerHTML = `<option value="">${t("all_points")}</option>` + PF.points.map(p => `<option>${esc(p)}</option>`).join(""); }
+    renderProfit(); } catch (e) { box.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+function renderProfit(){
+  const d = PF, pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "—";
+  const card = (name, v, tot) => `<div class="pcard ${tot ? "ptot" : ""}"><h3>${tot ? "Σ " : "📍 "}${esc(name)}</h3>
+    <div class="pl"><span>💰 ${t("pf_rev")}</span><b>${fmt(v.rev)} ₸</b></div>
+    <div class="pl"><span>🥩 ${t("pf_cogs")}</span><b class="pos">− ${fmt(v.cogs)} ₸</b></div>
+    <div class="pl" style="font-size:16px"><span>✅ <b>${t("pf_profit")}</b></span><b class="${v.profit >= 0 ? "neg" : "pos"}" style="font-size:18px">${fmt(v.profit)} ₸</b></div>
+    <small class="mute">${t("pf_food")}: ${pct(v.cogs, v.rev)}${v.net && v.covered < v.net * 0.98 ? ` · ⚠️ ${t("pf_cov")} ${pct(v.covered, v.net)}` : ""}</small></div>`;
+  let h = !d.paloma ? `<div class="card err">${t("pf_no_paloma")}</div>` : "";
+  if (d.errors.length) h += `<div class="card err"><small>${esc(d.errors.join("; "))}</small></div>`;
+  if (d.missing) h += `<div class="card" style="border-color:#f59e0b88"><b>⚠️ ${t("pf_missing").replace("{n}", d.missing)}</b><br><small class="mute">${t("pf_missing_h")}</small></div>`;
+  const pts = Object.entries(d.by_point);
+  h += `<div class="pgrid">${pts.map(([p, v]) => card(p, v)).join("")}${pts.length > 1 ? card(t("sh_total"), d.total, true) : ""}</div>`;
+  if (d.days.length > 1) h += `<details class="card"><summary><b>📅 ${t("pf_by_day")}</b></summary><div class="md" style="overflow-x:auto"><table><tr><th>${t("date")}</th><th style="text-align:right">${t("pf_rev")}</th><th style="text-align:right">${t("pf_cogs")}</th><th style="text-align:right">${t("pf_profit")}</th><th style="text-align:right">%</th></tr>
+    ${d.days.slice().reverse().map(r => `<tr><td>${dmy(r.day)}</td><td style="text-align:right">${fmt(r.rev)}</td><td style="text-align:right">${fmt(r.cogs)}</td><td style="text-align:right"><b class="${r.profit >= 0 ? "neg" : "pos"}">${fmt(r.profit)}</b></td><td style="text-align:right"><small>${pct(r.cogs, r.rev)}</small></td></tr>`).join("")}</table></div></details>`;
+  const its = d.items.filter(i => (PFF === "all" || i.cost == null) && (!PFQ || i.name.toLowerCase().includes(PFQ.toLowerCase())));
+  h += `<div class="card"><h3>🍔 ${t("pf_items")} <small class="mute">(${d.items.length})</small></h3><p class="mute" style="margin-top:0">${t("pf_items_h")}</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><div class="seg" id="pfF"><button data-f="all" class="${PFF === "all" ? "on" : ""}">${t("cr_all")}</button><button data-f="miss" class="${PFF === "miss" ? "on" : ""}">${t("pf_f_miss")} (${d.missing})</button></div>
+    <input class="dinp" id="pfQ" placeholder="🔍 ${t("pf_search")}" value="${esc(PFQ)}" style="flex:1"></div>
+    <div class="md" style="overflow-x:auto"><table><tr><th>${t("pf_item")}</th><th style="text-align:right">${t("pf_qty")}</th><th style="text-align:right">${t("pf_price")}</th><th>${t("pf_cost1")}</th><th style="text-align:right">${t("pf_cogs")}</th><th style="text-align:right">${t("pf_pct")}</th></tr>
+    ${its.map(i => `<tr><td>${esc(i.name)}</td><td style="text-align:right">${fmt(i.qty)}</td><td style="text-align:right">${fmt(i.price)}</td>
+      <td style="white-space:nowrap"><input class="dinp" style="width:110px" inputmode="decimal" data-cost="${esc(i.name)}" value="${i.source === "manual" ? fmtIn(i.cost) : ""}" placeholder="${i.source === "card" ? fmt(i.cost) + " " + t("pf_card") : "₸"}"></td>
+      <td style="text-align:right">${i.cost != null ? fmt(i.cogs) : "—"}</td><td style="text-align:right"><small class="${i.pct > 40 ? "pos" : ""}">${i.pct != null ? Math.round(i.pct) + "%" : "—"}</small></td></tr>`).join("") || `<tr><td colspan="6"><small>${t("pf_none")}</small></td></tr>`}</table></div></div>`;
+  $("#pfBox").innerHTML = h;
+  document.querySelectorAll("#pfF button").forEach(b => b.onclick = () => { PFF = b.dataset.f; renderProfit(); });
+  $("#pfQ").oninput = () => { PFQ = $("#pfQ").value; clearTimeout(window._pfq); window._pfq = setTimeout(() => { renderProfit(); $("#pfQ").focus(); $("#pfQ").setSelectionRange(PFQ.length, PFQ.length); }, 400); };
+  document.querySelectorAll("[data-cost]").forEach(inp => {
+    const save = async () => { const v = dNum(inp.value) || 0; if (inp.dataset.done === String(v)) return; inp.dataset.done = String(v);
+      inp.style.borderColor = "#22d3ee"; try { await bApi("/api/profit/cost", "POST", {name: inp.dataset.cost, cost: v}); loadProfit(); } catch (e) { alert(e.message); } };
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); save(); } };
+    inp.onchange = save; });
+}
 async function loadDds(){
+  if (DDSMODE === "cost") return loadProfit();
   const box = $("#ddsBox"); if (!DDS) box.innerHTML = `<small>${t("loading")}</small>`;
   try {
     const pc = $("#ddsPoint").value;

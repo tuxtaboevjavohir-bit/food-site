@@ -910,6 +910,20 @@ def _sold_acc(a, frm: date, to: date) -> dict:
     return out
 
 
+def items_sold_days(date_from: str, date_to: str) -> dict:
+    """Продажи по позициям за каждый день: {день: {точка: {позиция: {qty, net}}}} (дни параллельно, каждый день в кэше)."""
+    if not connected():
+        return {"connected": False, "days": {}, "errors": []}
+    a, b = date.fromisoformat(date_from), min(date.fromisoformat(date_to), today())
+    days = [(a + timedelta(days=i)).isoformat() for i in range((b - a).days + 1)][-62:]
+    out, errs = {}, []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for d, res in zip(days, pool.map(lambda x: items_sold(x, x), days)):
+            out[d] = res.get("points", {})
+            errs += res.get("errors", [])
+    return {"connected": True, "days": out, "errors": sorted(set(errs))}
+
+
 def items_sold(date_from: str, date_to: str) -> dict:
     """Продано по блюдам: {точка: {блюдо: {qty, net, est}}}, точки параллельно, с кэшем."""
     if not connected():
