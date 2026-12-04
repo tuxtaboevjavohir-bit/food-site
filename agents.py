@@ -255,6 +255,9 @@ COST_PROMPT = (
     "Если в файле расписан состав (хлеб, соус, мясо…) — заполни parts суммами в тенге на 1 порцию; если указаны граммы и цена за кг — пересчитай в тенге. "
     "Если состава нет — parts = []. cost = сумма parts, если parts есть. Итоговые строки (ИТОГО, всего) не считай блюдами. "
     "Не выдумывай: чего нет в файле — не добавляй. Цены продажи — это НЕ себестоимость.\n"
+    "Для КАЖДОГО блюда ищи его состав по всему файлу: он может быть в соседних колонках, ниже под названием, в отдельном блоке или на другом листе, "
+    "а блюдо может быть записано сокращённо (донер кур = донер куриный). Если в ячейке формула (=B5*C5) — посчитай её по значениям ячеек. "
+    "Номер строки Excel указан в начале строки в [скобках].\n"
     "match подбирай по смыслу (регистр, сокращения, размер порции), только если уверен.\nПозиции кассы:\n"
 )
 
@@ -271,14 +274,24 @@ def _sheet_text(data: bytes, filename: str) -> str:
         return data.decode("utf-8", "ignore")
     import io
     import openpyxl
-    wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+    wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True)
+    try:  # формулы — на случай, если в файле не сохранены посчитанные значения
+        wf = openpyxl.load_workbook(io.BytesIO(data), data_only=False)
+    except Exception:
+        wf = None
     out = []
     for ws in wb.worksheets:
+        fs = wf[ws.title] if wf and ws.title in wf.sheetnames else None
         out.append(f"### Лист: {ws.title}")
-        for row in ws.iter_rows(values_only=True):
-            cells = ["" if v is None else (f"{v:g}" if isinstance(v, float) else str(v)).strip() for v in row]
+        for r, row in enumerate(ws.iter_rows(values_only=True), start=1):
+            cells = []
+            for c, v in enumerate(row, start=1):
+                if v is None and fs is not None:
+                    f = fs.cell(r, c).value
+                    v = f if isinstance(f, str) and f.startswith("=") else None
+                cells.append("" if v is None else (f"{v:g}" if isinstance(v, float) else str(v)).strip())
             if any(cells):
-                out.append(" | ".join(cells).rstrip(" |"))
+                out.append(f"[{r}] " + " | ".join(cells).rstrip(" |"))
     return "\n".join(out)
 
 
@@ -315,10 +328,28 @@ def recognize_costs(files: list[tuple[bytes, str, str]], known: list[str]) -> li
             else:
                 block = {"type": "image", "source": {"type": "base64", "media_type": mime if mime in ("image/jpeg", "image/png", "image/webp", "image/gif") else "image/jpeg", "data": b64}}
             content = [block, {"type": "text", "text": prompt}]
-        parsed = _extract_json(_ask("Ты точно переносишь таблицы себестоимости блюд в JSON.", content, 12000))
+        sysmsg = "Ты точно переносишь таблицы себестоимости блюд в JSON."
+        parsed = _extract_json(_ask(sysmsg, content, 12000))
         if isinstance(parsed, dict):
             parsed = parsed.get("items", [])
-        items += [x for x in parsed if isinstance(x, dict) and x.get("name")]
+        got = [x for x in parsed if isinstance(x, dict) and x.get("name")]
+        # второй проход: у кого состав не нашёлся — ищем ещё раз именно для них
+        bare = [x["name"] for x in got if not x.get("parts")]
+        if bare and len(bare) < len(got):
+            try:
+                again = _extract_json(_ask(sysmsg, content[:-1] + [{"type": "text", "text": content[-1]["text"] +
+                    "\n\nВНИМАНИЕ: для этих блюд найди в файле состав (продукты и суммы в тенге на 1 порцию): " + "; ".join(bare) +
+                    ". Верни JSON-массив только по этим блюдам. Если состава для блюда в файле действительно нет — parts = []."}], 8000))
+                if isinstance(again, dict):
+                    again = again.get("items", [])
+                fix = {str(a.get("name", "")).strip().lower(): a for a in again if isinstance(a, dict) and a.get("parts")}
+                for x in got:
+                    a = fix.get(str(x["name"]).strip().lower())
+                    if a and not x.get("parts"):
+                        x["parts"] = a["parts"]
+            except Exception:
+                pass
+        items += got
     low = {k.lower(): k for k in known}
     for x in items:
         x["parts"] = [p for p in (x.get("parts") or []) if p.get("name") and (p.get("amount") or 0) > 0]
