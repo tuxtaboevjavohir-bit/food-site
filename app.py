@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-04.6"
+APP_VERSION = "2026-12-05.3"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -58,6 +58,10 @@ import inventory  # noqa: E402
 inventory.init()
 import customers  # noqa: E402
 customers.init()
+try:
+    memory.seed_fixed_once()
+except Exception as _e:
+    print('seed_fixed_once:', _e)
 _mc = memory.memory_context
 memory.memory_context = lambda: _mc() + customers.crm_context()   # агенты видят и клиентов
 
@@ -1067,6 +1071,19 @@ def profit_get(period: str = "month", point: str = "", frm: str = "", to: str = 
         rev, sold, mode = {}, {}, ""
         errs.append(str(e))
     rep = inventory.profit(rev, sold, point)
+    try:  # постоянные расходы (зарплата, аренда, налог…) — те же, что в ДДС
+        dd = memory.dds_report(a, b, point, rev)
+        fx = {p: v.get("fixed", {}) for p, v in dd["by_point"]}
+        for p, v in rep["by_point"].items():
+            v["fixed"] = fx.get(p, {})
+        tf = {}
+        for v in fx.values():
+            for c, x in v.items():
+                tf[c] = tf.get(c, 0) + x
+        rep["total"]["fixed"] = tf
+        rep["fixed_cats"] = memory.FIXED_CATS
+    except Exception as e:
+        errs.append(f"постоянные расходы: {e}")
     rep.update({"from": a, "to": b, "paloma": paloma.connected(), "errors": errs, "points": memory.points(), "sold_mode": mode})
     return rep
 
@@ -1129,6 +1146,25 @@ class SalaryIn(BaseModel):
 def dds_salary(body: SalaryIn):
     try:
         memory.salary_rate_set(body.point, body.amount, body.start or memory.local_now().date().isoformat())
+    except ValueError:
+        raise HTTPException(400, "Неверная дата")
+    return {"ok": True}
+
+
+class FixedIn(BaseModel):
+    point: str
+    category: str
+    amount: float = 0
+    start: str = ""
+    kind: str = "day"
+
+
+@app.post("/api/dds/fixed")
+def dds_fixed(body: FixedIn):
+    if body.category not in memory.FIXED_CATS:
+        raise HTTPException(400, "Неизвестная категория")
+    try:
+        memory.fixed_rate_set(body.point, body.category, body.amount, body.start or memory.local_now().date().isoformat(), body.kind)
     except ValueError:
         raise HTTPException(400, "Неверная дата")
     return {"ok": True}

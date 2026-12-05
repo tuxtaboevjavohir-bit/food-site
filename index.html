@@ -236,6 +236,9 @@
   .mute{color:var(--mute)}
   #waGuest:not(:empty){display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
   #waGuest b{font-size:15px}
+  .pcard .pl b,.pcard .pnet b{white-space:nowrap}
+  .fxrow{display:grid;grid-template-columns:1fr 1fr;gap:4px 6px;align-items:center;margin-top:6px}.fxrow .pm{grid-column:1/-1;margin-top:-4px}
+  .fxrow .dinp{padding:6px 8px;font-size:14px;min-width:0}.fxl{font-size:13px;grid-column:1/-1}.pfx summary{cursor:pointer}
   .suprow{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
   .suprow span{flex:1}
 </style>
@@ -591,7 +594,9 @@ const I18N = {
     pf_food:"Себестоимость от выручки", pf_cov:"себестоимость известна для", pf_no_paloma:"Касса Paloma не подключена — продаж нет.",
     pf_missing:"У {n} проданных позиций нет себестоимости", pf_missing_h:"Пока не заполните, доход будет завышен. Нажмите «Без себестоимости» ниже и впишите цифры.",
     pf_by_day:"По дням", pf_items:"Позиции", pf_items_h:"Нажмите «🧾 Состав» и распишите 1 порцию по продуктам в тенге: хлеб 100, соус 20, мясо 100… — сайт сложит сам. Можно и просто одну цифру + Enter.",
-    pf_f_miss:"Без себестоимости", pf_search:"позиция", pf_item:"Позиция", pf_qty:"Продано", pf_price:"Цена", pf_cost1:"Себестоимость 1 шт", pf_card:"по техкарте", pf_none:"Нет продаж за период", pf_pct:"% от цены", pf_mode_shift:"Продажи и выручка считаются по сменам: рабочий день = дневная + ночная смена.", pf_mode_day:"Касса не отдала продажи по сменам — проданное считается по календарным дням.", pf_imp_btn:"Загрузить Excel / скриншот", pf_imp_wait:"Читаю файл… (до минуты)", pf_imp_h:"Из файла — проверьте и сохраните", pf_imp_hint:"Проверьте цифры и к какой позиции кассы относится каждая строка. Ничего не сохранено, пока не нажмёте «Сохранить». Потом всё можно поправить в списке ниже.", pf_imp_asfile:"как в файле", pf_imp_file:"В файле", pf_imp_pos:"Позиция кассы", pf_imp_nomatch:"не нашёл в кассе — выберите", pf_imp_none:"В файле не нашёл себестоимости", pf_imp_save:"Сохранить выбранные", pf_imp_done:"Сохранено позиций", pf_imp_cancel:"Отмена", pf_parts:"Состав", pf_parts_n:"Состав ({n})", pf_p_name:"Продукт: хлеб, соус, мясо…", pf_p_h:"из чего состоит 1 порция и сколько это стоит в тенге", pf_p_add:"Добавить продукт", pf_p_total:"Себестоимость",
+    pf_f_miss:"Без себестоимости", pf_search:"позиция", pf_item:"Позиция", pf_qty:"Продано", pf_price:"Ср. цена", pf_sum:"Сумма продаж", pf_price_h:"Сумма продаж ÷ продано штук, после скидок. Ниже цены меню, если были скидки, бонусы, комбо или бесплатные выдачи.", pf_cost1:"Себестоимость 1 шт", pf_card:"по техкарте", pf_none:"Нет продаж за период", pf_pct:"% от цены", pf_clean:"Чистый доход", pf_mode_shift:"Продажи и выручка считаются по сменам: рабочий день = дневная + ночная смена.", pf_mode_day:"Касса не отдала продажи по сменам — проданное считается по календарным дням.", pf_imp_btn:"Загрузить Excel / скриншот", pf_imp_wait:"Читаю файл… (до минуты)", pf_imp_h:"Из файла — проверьте и сохраните", pf_imp_hint:"Проверьте цифры и к какой позиции кассы относится каждая строка. Ничего не сохранено, пока не нажмёте «Сохранить». Потом всё можно поправить в списке ниже.", pf_imp_asfile:"как в файле", pf_imp_file:"В файле", pf_imp_pos:"Позиция кассы", pf_imp_nomatch:"не нашёл в кассе — выберите", pf_imp_none:"В файле не нашёл себестоимости", pf_imp_save:"Сохранить выбранные", pf_imp_done:"Сохранено позиций", pf_imp_cancel:"Отмена", pf_parts:"Состав", pf_parts_n:"Состав ({n})", pf_p_name:"Продукт: хлеб, соус, мясо…", pf_p_h:"из чего состоит 1 порция и сколько это стоит в тенге", pf_p_add:"Добавить продукт", pf_p_total:"Себестоимость",
+    fx_h:"Постоянные расходы", fx_hint:"Впишите один раз — сайт сам вычитает их каждый день. Если сумма изменится — поменяйте и сохраните, старые дни не пересчитаются.",
+    fx_k_day:"₸ в день", fx_k_month:"₸ в месяц", fx_k_pct:"% выручки", "fx_Общий расход":"Общий расход", "fx_Зарплата":"Зарплата",
     sh_checks:"чеков", sh_total:"Все точки", sh_share:"доля выручки",
     tab_buy:"Закуп", buy_h:"Закуп и оплаты поставщикам", b_pdf:"📄 Скачать PDF", b_new:"Новая запись", b_edit:"Изменить запись", b_k_buy:"📦 Закуп", b_k_pay:"💳 Оплата",
     b_amt:"Сумма, ₸", b_note:"Комментарий (накладная, что привезли)", b_hint:"«Закуп» — сколько привёз поставщик (долг растёт). «Оплата» — сколько вы ему заплатили (долг уменьшается).",
@@ -731,7 +736,9 @@ const I18N = {
     pf_food:"Түсімнен өзіндік құн", pf_cov:"өзіндік құн белгілі", pf_no_paloma:"Paloma кассасы қосылмаған — сатылым жоқ.",
     pf_missing:"Сатылған {n} позицияның өзіндік құны жоқ", pf_missing_h:"Толтырмайынша табыс асып көрсетіледі. Төменде «Өзіндік құнсыз» басып, сандарды жазыңыз.",
     pf_by_day:"Күндер бойынша", pf_items:"Позициялар", pf_items_h:"«🧾 Құрамы» басып, 1 порцияны өнімдер бойынша теңгемен жазыңыз: нан 100, соус 20, ет 100… — сайт өзі қосады. Немесе бір сан + Enter.",
-    pf_f_miss:"Өзіндік құнсыз", pf_search:"позиция", pf_item:"Позиция", pf_qty:"Сатылды", pf_price:"Бағасы", pf_cost1:"1 дана өзіндік құны", pf_card:"техкарта бойынша", pf_none:"Кезеңде сатылым жоқ", pf_pct:"Бағадан %", pf_mode_shift:"Сатылым мен түсім ауысым бойынша: жұмыс күні = күндізгі + түнгі ауысым.", pf_mode_day:"Касса ауысым бойынша сатылымды бермеді — күнтізбелік күндер бойынша есептеледі.", pf_imp_btn:"Excel / скриншот жүктеу", pf_imp_wait:"Файл оқылуда… (минутқа дейін)", pf_imp_h:"Файлдан — тексеріп, сақтаңыз", pf_imp_hint:"Сандарды және әр жол кассаның қай позициясына жататынын тексеріңіз. «Сақтау» баспайынша ештеңе сақталмайды. Кейін төмендегі тізімде түзетуге болады.", pf_imp_asfile:"файлдағыдай", pf_imp_file:"Файлда", pf_imp_pos:"Касса позициясы", pf_imp_nomatch:"кассадан таппадым — таңдаңыз", pf_imp_none:"Файлдан өзіндік құн таппадым", pf_imp_save:"Таңдалғанды сақтау", pf_imp_done:"Сақталған позициялар", pf_imp_cancel:"Болдырмау", pf_parts:"Құрамы", pf_parts_n:"Құрамы ({n})", pf_p_name:"Өнім: нан, соус, ет…", pf_p_h:"1 порция неден тұрады және теңгемен қанша тұрады", pf_p_add:"Өнім қосу", pf_p_total:"Өзіндік құн",
+    pf_f_miss:"Өзіндік құнсыз", pf_search:"позиция", pf_item:"Позиция", pf_qty:"Сатылды", pf_price:"Орт. баға", pf_sum:"Сатылым сомасы", pf_price_h:"Сатылым сомасы ÷ сатылған дана, жеңілдіктен кейін. Жеңілдік, бонус, комбо немесе тегін берілсе мәзір бағасынан төмен.", pf_cost1:"1 дана өзіндік құны", pf_card:"техкарта бойынша", pf_none:"Кезеңде сатылым жоқ", pf_pct:"Бағадан %", pf_clean:"Таза табыс", pf_mode_shift:"Сатылым мен түсім ауысым бойынша: жұмыс күні = күндізгі + түнгі ауысым.", pf_mode_day:"Касса ауысым бойынша сатылымды бермеді — күнтізбелік күндер бойынша есептеледі.", pf_imp_btn:"Excel / скриншот жүктеу", pf_imp_wait:"Файл оқылуда… (минутқа дейін)", pf_imp_h:"Файлдан — тексеріп, сақтаңыз", pf_imp_hint:"Сандарды және әр жол кассаның қай позициясына жататынын тексеріңіз. «Сақтау» баспайынша ештеңе сақталмайды. Кейін төмендегі тізімде түзетуге болады.", pf_imp_asfile:"файлдағыдай", pf_imp_file:"Файлда", pf_imp_pos:"Касса позициясы", pf_imp_nomatch:"кассадан таппадым — таңдаңыз", pf_imp_none:"Файлдан өзіндік құн таппадым", pf_imp_save:"Таңдалғанды сақтау", pf_imp_done:"Сақталған позициялар", pf_imp_cancel:"Болдырмау", pf_parts:"Құрамы", pf_parts_n:"Құрамы ({n})", pf_p_name:"Өнім: нан, соус, ет…", pf_p_h:"1 порция неден тұрады және теңгемен қанша тұрады", pf_p_add:"Өнім қосу", pf_p_total:"Өзіндік құн",
+    fx_h:"Тұрақты шығындар", fx_hint:"Бір рет жазыңыз — сайт оларды күн сайын өзі шегереді. Сома өзгерсе — өзгертіп сақтаңыз, өткен күндер қайта есептелмейді.",
+    fx_k_day:"₸ күніне", fx_k_month:"₸ айына", fx_k_pct:"түсімнің %", "fx_Зарплата":"Жалақы", "fx_Общий расход":"Жалпы шығын", "fx_Налог":"Салық", "fx_Резерв":"Резерв", "fx_Эхсон":"Эхсон", "fx_Аренда":"Жалдау", "fx_Дарс":"Дарс", "fx_Колбаса":"Шұжық",
     sh_checks:"чек", sh_total:"Барлық нүктелер", sh_share:"түсім үлесі",
     tab_buy:"Сатып алу", buy_h:"Жеткізушілерден сатып алу және төлемдер", b_pdf:"📄 PDF жүктеу", b_new:"Жаңа жазба", b_edit:"Жазбаны өзгерту", b_k_buy:"📦 Сатып алу", b_k_pay:"💳 Төлем",
     b_amt:"Сома, ₸", b_note:"Түсініктеме (жүкқұжат, не әкелді)", b_hint:"«Сатып алу» — жеткізуші қанша әкелді (қарыз өседі). «Төлем» — сіз қанша төледіңіз (қарыз азаяды).",
@@ -1362,6 +1369,10 @@ function renderProfit(){
     <div class="pl"><span>💰 ${t("pf_rev")}</span><b>${fmt(v.rev)} ₸</b></div>
     <div class="pl"><span>🥩 ${t("pf_cogs")}</span><b class="pos">− ${fmt(v.cogs)} ₸</b></div>
     <div class="pl" style="font-size:16px"><span>✅ <b>${t("pf_profit")}</b></span><b class="${v.profit >= 0 ? "neg" : "pos"}" style="font-size:18px">${fmt(v.profit)} ₸</b></div>
+    ${(() => { const fx = v.fixed || {}, cs = (d.fixed_cats || []).filter(c => fx[c]); if (!cs.length) return "";
+      const sum = cs.reduce((a, c) => a + fx[c], 0), clean = v.profit - sum;
+      return cs.map(c => `<div class="pl"><span>${FX_ICON[c] || "•"} ${esc(fxName(c))}</span><b class="pos">− ${fmt(fx[c])} ₸</b></div>`).join("") +
+        `<div class="pnet"><span>${t("pf_clean")}</span><b class="${clean >= 0 ? "neg" : "pos"}">${clean < 0 ? "−" : ""}${fmt(Math.abs(clean))} ₸</b></div>`; })()}
     <small class="mute">${t("pf_food")}: ${pct(v.cogs, v.rev)}${v.net && v.covered < v.net * 0.98 ? ` · ⚠️ ${t("pf_cov")} ${pct(v.covered, v.net)}` : ""}</small></div>`;
   let h = !d.paloma ? `<div class="card err">${t("pf_no_paloma")}</div>` : "";
   if (d.errors.length) h += `<div class="card err"><small>${esc(d.errors.join("; "))}</small></div>`;
@@ -1377,12 +1388,12 @@ function renderProfit(){
     <label class="copy" style="cursor:pointer">📥 ${t("pf_imp_btn")}<input type="file" id="pfFile" multiple accept=".xlsx,.xlsm,.csv,image/*,application/pdf" hidden></label></h3><p class="mute" style="margin-top:0">${t("pf_items_h")}</p>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><div class="seg" id="pfF"><button data-f="all" class="${PFF === "all" ? "on" : ""}">${t("cr_all")}</button><button data-f="miss" class="${PFF === "miss" ? "on" : ""}">${t("pf_f_miss")} (${d.missing})</button></div>
     <input class="dinp" id="pfQ" placeholder="🔍 ${t("pf_search")}" value="${esc(PFQ)}" style="flex:1"></div>
-    <div class="md" style="overflow-x:auto"><table><tr><th>${t("pf_item")}</th><th style="text-align:right">${t("pf_qty")}</th><th style="text-align:right">${t("pf_price")}</th><th>${t("pf_cost1")}</th><th style="text-align:right">${t("pf_cogs")}</th><th style="text-align:right">${t("pf_pct")}</th></tr>
-    ${its.map(i => `<tr><td>${esc(i.name)}</td><td style="text-align:right">${fmt(i.qty)}</td><td style="text-align:right">${fmt(i.price)}</td>
+    <div class="md" style="overflow-x:auto"><table><tr><th>${t("pf_item")}</th><th style="text-align:right">${t("pf_qty")}</th><th style="text-align:right">${t("pf_sum")}</th><th style="text-align:right" title="${t("pf_price_h")}">${t("pf_price")} ⓘ</th><th>${t("pf_cost1")}</th><th style="text-align:right">${t("pf_cogs")}</th><th style="text-align:right">${t("pf_pct")}</th></tr>
+    ${its.map(i => `<tr><td>${esc(i.name)}</td><td style="text-align:right">${fmt(i.qty)}</td><td style="text-align:right">${fmt(i.net)}</td><td style="text-align:right">${fmt(i.price)}</td>
       <td style="white-space:nowrap">${i.parts.length ? `<b>${fmt(i.cost)} ₸</b>` : `<input class="dinp" style="width:100px" inputmode="decimal" data-cost="${esc(i.name)}" value="${i.source === "manual" ? fmtIn(i.cost) : ""}" placeholder="${i.source === "card" ? fmt(i.cost) + " " + t("pf_card") : "₸"}">`}
         <button class="copy" style="float:none" data-parts="${esc(i.name)}">🧾 ${i.parts.length ? t("pf_parts_n").replace("{n}", i.parts.length) : t("pf_parts")}</button></td>
       <td style="text-align:right">${i.cost != null ? fmt(i.cogs) : "—"}</td><td style="text-align:right"><small class="${i.pct > 40 ? "pos" : ""}">${i.pct != null ? Math.round(i.pct) + "%" : "—"}</small></td></tr>
-      ${PFOPEN === i.name ? `<tr><td colspan="6">${partsEditor(i)}</td></tr>` : ""}`).join("") || `<tr><td colspan="6"><small>${t("pf_none")}</small></td></tr>`}</table></div></div>`;
+      ${PFOPEN === i.name ? `<tr><td colspan="7">${partsEditor(i)}</td></tr>` : ""}`).join("") || `<tr><td colspan="7"><small>${t("pf_none")}</small></td></tr>`}</table></div></div>`;
   $("#pfBox").innerHTML = h;
   document.querySelectorAll("#pfF button").forEach(b => b.onclick = () => { PFF = b.dataset.f; renderProfit(); });
   document.querySelectorAll("[data-parts]").forEach(b => b.onclick = () => { PFOPEN = PFOPEN === b.dataset.parts ? null : b.dataset.parts; renderProfit(); });
@@ -1407,32 +1418,42 @@ async function loadDds(){
   } catch (e) { box.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
 }
 const firstOfMonth = () => todayISO().slice(0, 8) + "01";
+const FX_ICON = {"Зарплата": "👥", "Общий расход": "🧾", "Налог": "🏛", "Резерв": "🛟", "Эхсон": "🤲", "Аренда": "🏠", "Дарс": "📖", "Колбаса": "🌭"};
+const fxName = c => t("fx_" + c) !== "fx_" + c ? t("fx_" + c) : c;
+const fxKind = k => ({day: t("fx_k_day"), month: t("fx_k_month"), pct: t("fx_k_pct")})[k || "day"];
 function salBlock(p){
-  const r = (DDS.rates || {})[p], ep = esc(p);
-  const form = (amt, start) => `<div class="psal"><input type="text" inputmode="decimal" class="dinp" data-rate="${ep}" value="${amt ? fmtIn(amt) : ""}" placeholder="${t("dd_rate_ph")}" autocomplete="off">
-      <input type="date" class="dinp" data-rfrom="${ep}" value="${start}" title="${t("dd_rate_from")}"><button class="main" data-rgo="${ep}">✓</button></div>
-      <small class="pm">${t("dd_rate_hint")}</small>`;
-  return `<div class="prate">${r && !SALEDIT[p] ? `<div class="pl"><span>👥 ${t("dd_rate")}</span><b>${fmt(r.amount)} ₸ <button class="copy" style="float:none;padding:2px 8px" data-redit="${ep}" title="${t("st_edit")}">✎</button></b></div>
-      <small class="pm">${t("dd_rate_since")} ${dmy(r.since)}</small>`
-    : `<div style="font-size:13px;margin-bottom:4px">👥 ${t("dd_rate")}:</div>` + form(r ? r.amount : 0, r ? todayISO() : firstOfMonth())}
-    <details class="pone"><summary><small>+ ${t("dd_once")}</small></summary><div class="psal"><input type="text" inputmode="decimal" class="dinp" data-sal="${ep}" placeholder="${t("dd_sal_ph")}" autocomplete="off"><button class="main" data-salgo="${ep}">+</button></div></details></div>`;
+  const rs = (DDS.fixed_rates || {})[p] || {}, ep = esc(p), cats = DDS.fixed_cats || [];
+  const set = cats.filter(c => rs[c]), n = set.length;
+  const row = c => { const r = rs[c], ec = esc(c);
+    return `<div class="fxrow"><span class="fxl">${FX_ICON[c] || "•"} ${esc(fxName(c))}</span>
+      <input type="text" inputmode="decimal" class="dinp fxa" data-fxa="${ep}|${ec}" value="${r ? fmtIn(r.amount) : ""}" placeholder="0" autocomplete="off">
+      <select class="dinp fxk" data-fxk="${ep}|${ec}">${["day", "month", "pct"].map(k => `<option value="${k}" ${(r ? r.kind : (c === "Налог" ? "pct" : c === "Зарплата" ? "day" : "month")) === k ? "selected" : ""}>${fxKind(k)}</option>`).join("")}</select>
+      ${r ? `<small class="pm">${t("dd_rate_since")} ${dmy(r.since)}</small>` : ""}</div>`; };
+  return `<details class="prate pfx" ${FXOPEN[p] ? "open" : ""} data-fxopen="${ep}"><summary><b>⚙️ ${t("fx_h")}</b> <small class="pm">(${n}/${cats.length})</small></summary>
+    <small class="pm">${t("fx_hint")}</small>${cats.map(row).join("")}
+    <div class="psal" style="margin-top:8px"><span class="pm" style="font-size:12px">${t("dd_rate_from")}</span><input type="date" class="dinp" data-fxfrom="${ep}" value="${n ? todayISO() : firstOfMonth()}"><button class="main" data-fxgo="${ep}">${t("st_btn_save")}</button></div>
+    <details class="pone"><summary><small>+ ${t("dd_once")}</small></summary><div class="psal"><input type="text" inputmode="decimal" class="dinp" data-sal="${ep}" placeholder="${t("dd_sal_ph")}" autocomplete="off"><button class="main" data-salgo="${ep}">+</button></div></details></details>`;
 }
+let FXOPEN = {};
 let SALEDIT = {};
 function ddsSalaryDay(){ const t0 = todayISO(); return t0 < DDS.from ? DDS.from : t0 > DDS.to ? DDS.to : t0; }
 function renderDds(){
   const d = DDS, cls = v => v >= 0 ? "neg" : "pos";
   const pts = d.by_point.filter(([p]) => p);                       // точки (без «общих» операций)
   const gen = (d.by_point.find(([p]) => !p) || [null, {revenue: 0, buy: 0, out: 0, in: 0, salary: 0}])[1];
-  const tot = pts.reduce((a, [, v]) => { for (const k in v) a[k] = (a[k] || 0) + v[k]; return a; }, {});
-  for (const k in gen) tot[k] = (tot[k] || 0) + gen[k];
-  const net = v => v.revenue + v.in - v.buy - v.salary - v.out;
+  const tot = {revenue: 0, buy: 0, out: 0, in: 0, salary: 0, fixed: {}};
+  for (const [, v] of [...pts, [null, gen]]) { for (const k of ["revenue", "buy", "out", "in", "salary"]) tot[k] += v[k] || 0;
+    for (const [c, x] of Object.entries(v.fixed || {})) tot.fixed[c] = (tot.fixed[c] || 0) + x; }
+  const fxSum = v => Object.values(v.fixed || {}).reduce((a, x) => a + x, 0);
+  const net = v => v.revenue + v.in - v.buy - fxSum(v) - v.out;
   const line = (lbl, v, sign, extra = "") => `<div class="pl"><span>${lbl}</span><b>${v ? sign : ""}${fmt(v)} ₸</b>${extra}</div>`;
   const card = (name, v, p) => { const n = net(v), m = v.revenue + v.in ? n / (v.revenue + v.in) * 100 : 0;
     return `<div class="pcard ${p === null ? "ptot" : ""}"><h3>${p === null ? "Σ " : "📍 "}${esc(name)}</h3>
       ${line("💰 " + t("dd_rev"), v.revenue, "")}
       ${v.in ? line("📥 " + t("dd_other_in"), v.in, "+") : ""}
       ${line("🛒 " + t("dd_buy"), v.buy, "−")}
-      ${line("👥 " + t("dd_salary"), v.salary, "−")}
+      ${(DDS.fixed_cats || []).filter(c => (v.fixed || {})[c]).map(c => { const nd = (v.fixed_n || {})[c], rr = p ? (((DDS.fixed_rates || {})[p] || {})[c]) : null;
+        return line((FX_ICON[c] || "•") + " " + esc(fxName(c)) + (nd > 1 && rr && rr.kind === "day" ? ` <small class="pm">${fmt(rr.amount)} × ${nd} ${t("h_days_n")}</small>` : ""), v.fixed[c], "−"); }).join("")}
       ${v.out ? line("📤 " + t("dd_other_out"), v.out, "−") : ""}
       <div class="pnet"><span>${t("dd_profit")}</span><b class="${cls(n)}">${n < 0 ? "−" : ""}${fmt(Math.abs(n))} ₸</b></div>
       <small class="pm">${t("dd_margin")}: <b class="${cls(n)}">${m.toFixed(1)}%</b></small>
@@ -1452,11 +1473,14 @@ function renderDds(){
         <td class="st-act" style="white-space:nowrap">${o.monthly === 2 ? "" : `<button data-oe="${o.id}" title="${t("st_edit")}">✎</button>`}<button data-od="${o.id}" title="${t("st_del")}">🗑</button></td></tr>`).join("")}</table></div></details>`;
   const openOps = $("#ddsBox details:last-of-type")?.open;
   $("#ddsBox").innerHTML = h;
-  document.querySelectorAll("[data-rate]").forEach(inp => { moneyInput(inp); inp.onkeydown = e => { if (e.key === "Enter") document.querySelector(`[data-rgo="${CSS.escape(inp.dataset.rate)}"]`).click(); }; });
-  document.querySelectorAll("[data-redit]").forEach(b => b.onclick = () => { SALEDIT[b.dataset.redit] = true; renderDds(); });
-  document.querySelectorAll("[data-rgo]").forEach(b => b.onclick = async () => { const p = b.dataset.rgo;
-    const amt = dNum(document.querySelector(`[data-rate="${CSS.escape(p)}"]`).value), start = document.querySelector(`[data-rfrom="${CSS.escape(p)}"]`).value || todayISO();
-    b.disabled = true; try { await bApi("/api/dds/salary", "POST", {point: p, amount: amt, start}); SALEDIT[p] = false; await loadDds(); } catch (e) { alert(e.message); b.disabled = false; } });
+  document.querySelectorAll("[data-fxopen]").forEach(d => d.ontoggle = () => FXOPEN[d.dataset.fxopen] = d.open);
+  document.querySelectorAll(".fxa").forEach(inp => { moneyInput(inp); inp.onkeydown = e => { if (e.key === "Enter") document.querySelector(`[data-fxgo="${CSS.escape(inp.dataset.fxa.split("|")[0])}"]`).click(); }; });
+  document.querySelectorAll("[data-fxgo]").forEach(b => b.onclick = async () => { const p = b.dataset.fxgo, rs = (DDS.fixed_rates || {})[p] || {};
+    const start = document.querySelector(`[data-fxfrom="${CSS.escape(p)}"]`).value || todayISO(); b.disabled = true;
+    try { for (const c of DDS.fixed_cats) {
+        const amt = dNum(document.querySelector(`[data-fxa="${CSS.escape(p + "|" + c)}"]`).value) || 0, kind = document.querySelector(`[data-fxk="${CSS.escape(p + "|" + c)}"]`).value, r = rs[c];
+        if (r ? (r.amount !== amt || r.kind !== kind) : amt > 0) await bApi("/api/dds/fixed", "POST", {point: p, category: c, amount: amt, kind, start}); }
+      await loadDds(); } catch (e) { alert(e.message); b.disabled = false; } });
   document.querySelectorAll("[data-sal]").forEach(inp => { moneyInput(inp); inp.onkeydown = e => { if (e.key === "Enter") document.querySelector(`[data-salgo="${CSS.escape(inp.dataset.sal)}"]`).click(); }; });
   document.querySelectorAll("[data-salgo]").forEach(b => b.onclick = async () => {
     const inp = document.querySelector(`[data-sal="${CSS.escape(b.dataset.salgo)}"]`), amt = dNum(inp.value);

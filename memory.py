@@ -84,7 +84,7 @@ def init_db():
         f"CREATE TABLE IF NOT EXISTS purchases (id {pk}, supplier_id INTEGER NOT NULL, kind TEXT NOT NULL, amount REAL NOT NULL, "
         "day TEXT NOT NULL, point TEXT, note TEXT, created TEXT)"
     )
-    for tbl, col in (("purchases", "src TEXT"), ("staff", "face TEXT"), ("attendance", "photo INTEGER"), ("attendance", "method TEXT")):
+    for tbl, col in (("purchases", "src TEXT"), ("staff", "face TEXT"), ("attendance", "photo INTEGER"), ("attendance", "method TEXT"), ("cash_ops", "until TEXT")):
         try:
             _run(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS {col}" if USE_PG else f"ALTER TABLE {tbl} ADD COLUMN {col}")
         except Exception:
@@ -92,6 +92,14 @@ def init_db():
     _run(f"CREATE TABLE IF NOT EXISTS photos (id {pk}, img TEXT NOT NULL, created TEXT)")
     _run(f"CREATE TABLE IF NOT EXISTS cash_ops (id {pk}, day TEXT NOT NULL, kind TEXT NOT NULL, category TEXT NOT NULL, point TEXT, "
          "amount REAL NOT NULL, note TEXT, monthly INTEGER NOT NULL DEFAULT 0, created TEXT)")
+    try:
+        _run("ALTER TABLE cash_ops ADD COLUMN IF NOT EXISTS until TEXT" if USE_PG else "ALTER TABLE cash_ops ADD COLUMN until TEXT")
+    except Exception:
+        pass
+    try:  # постоянные расходы: day — ₸ в день, month — ₸ в месяц, pct — % от выручки точки
+        _run("ALTER TABLE cash_ops ADD COLUMN IF NOT EXISTS rate_kind TEXT" if USE_PG else "ALTER TABLE cash_ops ADD COLUMN rate_kind TEXT")
+    except Exception:
+        pass
     # один раз: начать персонал с чистого листа (переход на отметку по лицу)
     if not _run("SELECT v FROM settings WHERE k = 'staff_reset_face_v1'", fetch="one"):
         for tbl in ("attendance", "photos", "staff"):
@@ -843,8 +851,9 @@ def purchases_context() -> str:
 
 
 # ---------- ДДС: приход / расход ----------
-DDS_OUT = ["Зарплата", "Аренда", "Коммунальные", "Налоги", "Комиссия Kaspi / банк", "Агрегаторы / доставка", "Реклама",
-           "Ремонт и хозтовары", "Упаковка и расходники", "Прочее"]
+FIXED_CATS = ["Зарплата", "Общий расход", "Налог", "Резерв", "Эхсон", "Аренда", "Дарс", "Колбаса"]
+DDS_OUT = FIXED_CATS + ["Коммунальные", "Комиссия Kaspi / банк", "Агрегаторы / доставка", "Реклама",
+                        "Ремонт и хозтовары", "Упаковка и расходники", "Прочее"]
 DDS_IN = ["Прочий доход", "Возврат от поставщика", "Вложение владельца"]
 
 
@@ -873,16 +882,81 @@ def cash_delete(oid: int):
     _run("DELETE FROM cash_ops WHERE id = ?", (oid,))
 
 
+def fixed_rate_set(point: str, category: str, amount: float, start: str, kind: str = "day"):
+    """Постоянный расход точки (зарплата, аренда, налог…): старая ставка заканчивается накануне, новая действует с `start`.
+    kind: day — ₸ в день, month — ₸ в месяц (делится по дням), pct — % от выручки точки."""
+    from datetime import timedelta
+    datetime.strptime(start, "%Y-%m-%d")
+    kind = kind if kind in ("day", "month", "pct") else "day"
+    prev = (datetime.strptime(start, "%Y-%m-%d").date() - timedelta(days=1)).isoformat()
+    for r in _run("SELECT * FROM cash_ops WHERE monthly = 2 AND category = ? AND point = ? AND (until IS NULL OR until >= ?)",
+                  (category, point, start), fetch="all"):
+        if r["day"] >= start:
+            _run("DELETE FROM cash_ops WHERE id = ?", (r["id"],))   # начиналась с той же даты или позже — заменяем
+        else:
+            _run("UPDATE cash_ops SET until = ? WHERE id = ?", (prev, r["id"]))
+    if amount and amount > 0:
+        note = {"day": "в день", "month": "в месяц", "pct": "% от выручки"}[kind]
+        _run("INSERT INTO cash_ops(day, kind, category, point, amount, note, monthly, created, rate_kind) VALUES (?, 'out', ?, ?, ?, ?, 2, ?, ?)",
+             (start, category, point, round(float(amount), 2), note, _now(), kind))
+
+
+FIXED_SEED = {"Общий расход": 50000, "Налог": 5000, "Эхсон": 2000, "Резерв": 2000, "Аренда": 5000, "Дарс": 5000, "Колбаса": 10000}
+
+
+def seed_fixed_once():
+    """Один раз: постоянные расходы в день на каждую точку (как попросил владелец), с 1 декабря 2026."""
+    if get_setting("fixed_seed_v1"):
+        return
+    for p in points():
+        for cat, amt in FIXED_SEED.items():
+            fixed_rate_set(p, cat, amt, "2026-12-01", "day")
+    set_setting("fixed_seed_v1", "1")
+
+
+def salary_rate_set(point: str, amount: float, start: str):
+    fixed_rate_set(point, "Зарплата", amount, start, "day")
+
+
+def fixed_rates() -> dict:
+    """Действующие постоянные расходы: {точка: {категория: {amount, kind, since, id}}}."""
+    today = local_now().date().isoformat()
+    out = {}
+    for r in _run("SELECT * FROM cash_ops WHERE monthly = 2 AND (until IS NULL OR until >= ?) ORDER BY day", (today,), fetch="all"):
+        out.setdefault(r["point"] or "", {})[r["category"]] = {"amount": r["amount"], "kind": r.get("rate_kind") or "day", "since": r["day"], "id": r["id"]}
+    return out
+
+
+def salary_rates() -> dict:
+    return {p: v["Зарплата"] for p, v in fixed_rates().items() if "Зарплата" in v}
+
+
 def _cash_in_range(frm: str, to: str, point: str = "") -> list:
     """Ручные операции за период; «каждый месяц» повторяются в каждом месяце с месяца начала (тот же день)."""
     import calendar
     out = []
-    for r in _run("SELECT * FROM cash_ops WHERE (monthly = 0 AND day >= ? AND day <= ?) OR (monthly = 1 AND day <= ?) ORDER BY day, id",
-                  (frm, to, to), fetch="all"):
+    from datetime import timedelta
+    for r in _run("SELECT * FROM cash_ops WHERE (monthly = 0 AND day >= ? AND day <= ?) OR (monthly > 0 AND day <= ? AND (until IS NULL OR until >= ?)) ORDER BY day, id",
+                  (frm, to, to, frm), fetch="all"):
         if point and (r["point"] or "") != point:
             continue
         if not r["monthly"]:
             out.append(dict(r, date=r["day"]))
+            continue
+        if r["monthly"] == 2:                      # каждый день: с day по until (или по сегодня)
+            a = max(r["day"], frm)
+            b = min(r["until"] or to, to, local_now().date().isoformat())
+            d = datetime.strptime(a, "%Y-%m-%d").date()
+            kind = r.get("rate_kind") or "day"
+            while d.isoformat() <= b:
+                if kind == "month":
+                    amt = r["amount"] / calendar.monthrange(d.year, d.month)[1]
+                elif kind == "pct":
+                    amt = 0.0                      # посчитается от выручки в dds_report
+                else:
+                    amt = r["amount"]
+                out.append(dict(r, date=d.isoformat(), amount=amt, rate_kind=kind, pct=r["amount"] if kind == "pct" else None))
+                d += timedelta(days=1)
             continue
         d0 = datetime.strptime(r["day"], "%Y-%m-%d").date()
         a, b = datetime.strptime(frm, "%Y-%m-%d").date(), datetime.strptime(to, "%Y-%m-%d").date()
@@ -894,6 +968,22 @@ def _cash_in_range(frm: str, to: str, point: str = "") -> list:
                 out.append(dict(r, date=day))
             y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     return out
+
+
+def _ops_collapsed(ops: list) -> list:
+    """В журнале «зарплата в день» — одной строкой: сумма за период и число дней."""
+    out, daily = [], {}
+    for o in ops:
+        if o.get("monthly") == 2:
+            x = daily.setdefault(o["id"], dict(o, amount=0.0, days=0, date=o["date"], date_from=o["date"]))
+            x["amount"] += o["amount"]; x["days"] += 1
+            x["date"] = max(x["date"], o["date"]); x["date_from"] = min(x["date_from"], o["date"])
+        else:
+            out.append(o)
+    for x in daily.values():
+        x["rate"] = x["amount"] / x["days"] if x["days"] else 0
+        out.append(x)
+    return sorted(out, key=lambda o: (o["date"], o["id"]), reverse=True)
 
 
 def dds_report(frm: str, to: str, point: str, revenue: dict) -> dict:
@@ -926,6 +1016,9 @@ def dds_report(frm: str, to: str, point: str, revenue: dict) -> dict:
         by_point.setdefault(r["point"] or "", {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0, "salary": 0.0})["buy"] += r["amount"]
     # ручные операции
     ops = _cash_in_range(frm, to, point)
+    for o in ops:
+        if o.get("pct") is not None:               # % от выручки этой точки за этот день
+            o["amount"] = round((revenue.get(o["point"] or "", {}) or {}).get(o["date"], 0) * o["pct"] / 100, 2)
     cat_out, cat_in = {}, {}
     for o in ops:
         if o["kind"] == "out":
@@ -935,8 +1028,14 @@ def dds_report(frm: str, to: str, point: str, revenue: dict) -> dict:
             day(o["date"])["in_other"] += o["amount"]
             cat_in[o["category"]] = cat_in.get(o["category"], 0) + o["amount"]
         bp = by_point.setdefault(o["point"] or "", {"revenue": 0.0, "buy": 0.0, "out": 0.0, "in": 0.0, "salary": 0.0})
-        if o["kind"] == "out" and o["category"] == "Зарплата":
-            bp["salary"] += o["amount"]
+        if o["kind"] == "out" and o["category"] in FIXED_CATS:
+            fx = bp.setdefault("fixed", {})
+            fx[o["category"]] = fx.get(o["category"], 0) + o["amount"]
+            if o.get("monthly") == 2:              # сколько дней набежало — для «50 000 × 5 дн.»
+                fn = bp.setdefault("fixed_n", {})
+                fn[o["category"]] = fn.get(o["category"], 0) + 1
+            if o["category"] == "Зарплата":
+                bp["salary"] += o["amount"]
         else:
             bp["out" if o["kind"] == "out" else "in"] += o["amount"]
     inc = rev_total + sum(cat_in.values())
@@ -954,5 +1053,5 @@ def dds_report(frm: str, to: str, point: str, revenue: dict) -> dict:
             "buy_sup": sorted(buy_sup.items(), key=lambda x: -x[1]),
             "by_point": sorted(([p, v] for p, v in by_point.items()), key=lambda x: order.get(x[0], 99)),
             "days": sorted(days.values(), key=lambda d: d["date"], reverse=True),
-            "ops": sorted(ops, key=lambda o: (o["date"], o["id"]), reverse=True),
+            "ops": _ops_collapsed([o for o in ops if o["amount"] or o.get("pct") is None]), "rates": salary_rates(), "fixed_rates": fixed_rates(), "fixed_cats": FIXED_CATS,
             "cats_out": DDS_OUT, "cats_in": DDS_IN}
