@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-05.3"
+APP_VERSION = "2026-12-26.2"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -56,6 +56,8 @@ def healthz():
 memory.init_db()
 import inventory  # noqa: E402
 inventory.init()
+import invoices  # noqa: E402
+invoices.init()
 import customers  # noqa: E402
 customers.init()
 try:
@@ -858,6 +860,66 @@ def crm_ai_text(body: TextIn):
     return {"text": text.strip()}
 
 
+# ---------- накладные по фото ----------
+class InvoiceIn(BaseModel):
+    day: str
+    supplier_id: int
+    total: float
+    split: dict
+    loc: str = ""
+    lines: list[dict]
+    force: bool = False
+
+
+@app.post("/api/invoices/read")
+def invoice_read(files: list[UploadFile] = File(...)):
+    """Прочитать фото. Ничего не сохраняет: владелец сначала проверяет."""
+    images = []
+    for f in files[:5]:
+        data = f.file.read(25 * 1024 * 1024 + 1)
+        kind = ("application/pdf" if data[:5] == b"%PDF-" else "image/jpeg" if data[:3] == b"\xff\xd8\xff" else "image/png" if data[:4] == b"\x89PNG"
+                else "image/webp" if data[8:12] == b"WEBP" else "")
+        if not kind:
+            raise HTTPException(400, "Нужно фото (JPG, PNG) или PDF")
+        if len(data) > (25 if kind == "application/pdf" else 5) * 1024 * 1024:
+            raise HTTPException(400, "Файл слишком большой")
+        images.append((data, kind))
+    try:
+        return agents.recognize_invoice(images, inventory.items(), memory.supplier_list(active_only=True))
+    except json.JSONDecodeError:
+        raise HTTPException(502, "Не получилось прочитать накладную. Попробуйте ещё раз или снимите чётче")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        print("invoice_read:", e)
+        raise HTTPException(502, "Распознавание сейчас не отвечает. Проверьте ключ и баланс Anthropic и попробуйте ещё раз")
+
+
+@app.get("/api/invoices")
+def invoices_get():
+    return {"invoices": invoices.recent()}
+
+
+@app.post("/api/invoices")
+def invoices_post(body: InvoiceIn):
+    try:
+        iid = invoices.save(body.model_dump())
+    except invoices.Duplicate as e:
+        raise HTTPException(409, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True, "id": iid}
+
+
+@app.delete("/api/invoices/{iid}")
+def invoices_del(iid: int):
+    try:
+        invoices.delete(iid)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    return {"ok": True}
+
+
 # ---------- учёт продуктов: склад → цех → точки → продажи ----------
 class InvItem(BaseModel):
     name: str
@@ -980,6 +1042,23 @@ def inv_dish(body: DishCard):
 @app.delete("/api/inv/dishes/{did}")
 def inv_dish_del(did: int):
     return _inv(inventory.dish_delete, did)
+
+
+@app.post("/api/inv/import")
+def inv_import(file: UploadFile = File(...), go: int = Form(0)):
+    """go=0 — только проверить файл и показать, что изменится; go=1 — загрузить."""
+    import stock_import
+    data = file.file.read(5 * 1024 * 1024 + 1)
+    if len(data) > 5 * 1024 * 1024:
+        raise HTTPException(400, "Файл слишком большой")
+    try:
+        p = stock_import.parse(data)
+        if not go:
+            return {"plan": stock_import.plan(p)}
+        done = stock_import.apply(p)
+        return {**inventory.state(), "imported": done}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.get("/api/inv/menu")

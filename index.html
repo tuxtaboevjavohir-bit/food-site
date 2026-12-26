@@ -241,6 +241,21 @@
   .fxrow .dinp{padding:6px 8px;font-size:14px;min-width:0}.fxl{font-size:13px;grid-column:1/-1}.pfx summary{cursor:pointer}
   .suprow{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
   .suprow span{flex:1}
+  /* накладная по фото */
+  #nkMsg:not(:empty){margin-top:10px}
+  #nkForm:not(:empty){margin-top:14px}
+  .nktop{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+  .nktop label,.nkl label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);min-width:0}
+  .nktop .dinp,.nkl .dinp{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+  .nkl{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.6fr) 90px 76px 110px 110px 40px;gap:8px;align-items:end;padding:10px 0 10px 10px;border-top:1px solid var(--line);border-left:3px solid transparent}
+  .nkl.bad{border-left-color:#fbbf24}
+  .nkl .nksum{font-weight:700;text-align:right;padding-bottom:10px;white-space:nowrap}
+  .nkl .nknote{grid-column:1/-1;font-size:12px;color:#fcd34d}
+  .nkl .nknote:empty{display:none}
+  .nkl .nkx{min-height:40px;float:none}
+  @media(max-width:820px){.nkl{grid-template-columns:repeat(6,minmax(0,1fr))}.nkl .nk-n,.nkl .nk-i{grid-column:span 6}.nkl .nk-q,.nkl .nk-u,.nkl .nk-p{grid-column:span 2}.nkl .nksum{grid-column:span 5;text-align:left;padding:8px 0}}
+  .nktop[hidden]{display:none}
+  @media(max-width:820px){header{position:static;flex-wrap:wrap;gap:8px;padding:10px 14px}nav{margin-left:0;width:100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}nav>*{flex:none}main{padding:14px}}
 </style>
 
 </head>
@@ -322,6 +337,7 @@
   <section id="stock" class="tab">
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
       <h2 style="margin:0" data-i18n="iv_h">📦 Склад и продукты</h2>
+      <button class="copy" style="float:none;padding:8px 12px" id="imPick" data-i18n="im_pick">Загрузить из Excel</button><input type="file" id="imFile" accept=".xlsx" hidden>
     </div>
     <div class="seg" id="invTabs" style="flex-wrap:wrap;margin-bottom:12px">
       <button data-v="stock" class="on" data-i18n="iv_t_stock">📦 Остатки</button><button data-v="in" data-i18n="iv_t_in">➕ Приход</button><button data-v="prod" data-i18n="iv_t_prod">🏭 Цех</button>
@@ -339,6 +355,16 @@
         <select id="bYear"></select><select id="bMonth"></select>
         <button class="main" id="bPdf" style="padding:8px 14px" data-i18n="b_pdf">📄 Скачать PDF</button>
       </div>
+    </div>
+    <div class="card" id="nkCard">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div><h3 style="margin:0 0 4px" data-i18n="nk_h">Накладная по фото</h3><small data-i18n="nk_hint">Снимите накладную: сумма попадёт в закуп, товары на склад.</small></div>
+        <button class="main" id="nkPick" style="padding:12px 18px" data-i18n="nk_pick">📷 Фото накладной</button>
+        <input type="file" id="nkFile" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden>
+      </div>
+      <div id="nkMsg" role="status"></div>
+      <div id="nkForm"></div>
+      <details id="nkOld" style="margin-top:10px"><summary><b data-i18n="nk_saved">Сохранённые накладные</b></summary><div id="nkList" style="margin-top:8px"></div></details>
     </div>
     <div class="card" id="dayCard">
       <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
@@ -607,6 +633,16 @@ const I18N = {
     d_rev:"Выручка", d_pct:"Закуп %", d_left:"Остаток", d_open:"смена ещё открыта", d_norev:"нет смен", d_rev_period:"Выручка (по сменам)", d_pct_rev:"Закуп от выручки",
     d_h:"🗓 Закуп за день", d_save:"💾 Сохранить день", d_copy:"📋 Скопировать текст", d_wa:"🟢 Отправить в WhatsApp", d_total:"Итого", d_saved_at:"сохранено",
     d_hint:"Каждый день вписывайте суммы закупа по точкам и нажмите «Сохранить». Можно открыть любую дату и исправить — сохранится заново.", d_ok:"✅ День сохранён", d_copied:"✅ Скопировано",
+    im_pick:"Загрузить из Excel", im_norm:"Норма склада", im_need:"не хватает", iv_k_import:"из файла", im_ok:"✅ Загружено: продуктов {a}, техкарт {c}",
+    im_q:"Загрузить остатки на {d}?\n\nПродукты: новых {a}, заменить остаток у {b}\nТехкарты: новых {c}, заменить {e}\n\nПродажи до этой даты второй раз не спишутся.",
+    nk_h:"Накладная по фото", nk_hint:"Снимите накладную: сумма попадёт в закуп, товары на склад.", nk_pick:"📷 Фото накладной", nk_saved:"Сохранённые накладные",
+    nk_wait:"Читаю накладную, обычно до минуты…", nk_check:"Прочитано строк: {n}. Проверьте и сохраните.", nk_total:"Итог накладной, ₸", nk_split:"Разделить по точкам", nk_choose:"выберите",
+    nk_loc:"Куда принять товар", nk_noloc:"Не принимать, только закуп", nk_new:"➕ Новый продукт", nk_stock:"На складе это", nk_sum:"Сумма", nk_unit:"Ед.",
+    nk_unsure:"Прочитано неуверенно, сверьте с фото", nk_mis:"На фото сумма {s}, а количество × цена = {c}", nk_unitbad:"На складе учёт в «{u}»: впишите количество и цену за {u}",
+    nk_up:"Цена выросла на {p}%: была {o} ₸", nk_down:"Цена ниже на {p}%: была {o} ₸", nk_ok:"Строки сходятся с итогом: {s} ₸", nk_diff:"Строки дают {s} ₸, разница с итогом {d} ₸",
+    nk_diffq:"Сумма строк не сходится с итогом на {d} ₸. В закуп уйдёт итог. Сохранить?", nk_save:"Сохранить накладную", nk_cancel:"Не сохранять", nk_cancelq:"Убрать эту накладную без сохранения?",
+    nk_done:"✅ Накладная сохранена: {s} ₸", nk_dupq:"Такая накладная уже сохранена (та же дата, поставщик и сумма). Сохранить ещё раз?", nk_dirty:"Сначала сохраните таблицу «Закуп за день»: в ней есть несохранённые суммы.",
+    nk_fill:"Заполните выделенные строки", nk_delq:"Отменить накладную? Товары уйдут со склада, сумма вычтется из закупа.", nk_none:"Пока нет накладных", nk_norev:"Выручки за вчера нет, впишите суммы сами", nk_undo:"Отменить накладную", nk_badimg:"Не удалось открыть фото. Сохраните его как JPG",
     d_other:"ещё отдельных записей за этот день", d_daily:"Закуп по дням", d_more:"показаны последние 60 строк, полностью — в PDF", d_unsaved:"есть несохранённые изменения",
     tab_stock:"Склад", p_today:"Сегодня", p_yesterday:"Вчера", p_week:"Неделя", p_month:"Месяц", all_points:"Все точки", point:"Точка",
     k_prev:"Прошлый период", t_hourly:"Выручка по часам", t_points:"По точкам",
@@ -749,6 +785,16 @@ const I18N = {
     d_rev:"Түсім", d_pct:"Сатып алу %", d_left:"Қалдық", d_open:"ауысым әлі ашық", d_norev:"ауысым жоқ", d_rev_period:"Түсім (ауысымдар бойынша)", d_pct_rev:"Түсімнен сатып алу",
     d_h:"🗓 Күндік сатып алу", d_save:"💾 Күнді сақтау", d_copy:"📋 Мәтінді көшіру", d_wa:"🟢 WhatsApp-қа жіберу", d_total:"Барлығы", d_saved_at:"сақталды",
     d_hint:"Күн сайын нүктелер бойынша сатып алу сомасын жазып, «Сақтау» басыңыз. Кез келген күнді ашып түзетуге болады.", d_ok:"✅ Күн сақталды", d_copied:"✅ Көшірілді",
+    im_pick:"Excel-ден жүктеу", im_norm:"Қойма нормасы", im_need:"жетпейді", iv_k_import:"файлдан", im_ok:"✅ Жүктелді: өнім {a}, техкарта {c}",
+    im_q:"{d} күнгі қалдықтар жүктеледі.\n\nӨнім: жаңа {a}, қалдығы ауыстырылады {b}\nТехкарта: жаңа {c}, ауыстырылады {e}\n\nЖүктеу керек пе?",
+    nk_h:"Жүкқұжат фотосы", nk_hint:"Жүкқұжатты түсіріңіз: сомасы сатып алуға, тауарлары қоймаға түседі.", nk_pick:"📷 Жүкқұжат фотосы", nk_saved:"Сақталған жүкқұжаттар",
+    nk_wait:"Жүкқұжатты оқып жатырмын, әдетте бір минутқа дейін…", nk_check:"Оқылған жол: {n}. Тексеріп, сақтаңыз.", nk_total:"Жүкқұжат сомасы, ₸", nk_split:"Нүктелерге бөлу", nk_choose:"таңдаңыз",
+    nk_loc:"Тауарды қайда қабылдау", nk_noloc:"Қабылдамау, тек сатып алу", nk_new:"➕ Жаңа өнім", nk_stock:"Қоймадағы өнім", nk_sum:"Сомасы", nk_unit:"Өлшем",
+    nk_unsure:"Анық оқылмады, фотомен салыстырыңыз", nk_mis:"Фотода сома {s}, ал саны × бағасы = {c}", nk_unitbad:"Қоймада есеп «{u}» бойынша: санын және {u} бағасын жазыңыз",
+    nk_up:"Баға {p}% өсті: бұрын {o} ₸", nk_down:"Баға {p}% төмендеді: бұрын {o} ₸", nk_ok:"Жолдар жалпы сомаға сәйкес: {s} ₸", nk_diff:"Жолдар сомасы {s} ₸, айырмасы {d} ₸",
+    nk_diffq:"Жолдар сомасы жалпы сомадан {d} ₸ өзгеше. Сатып алуға жалпы сома жазылады. Сақтау керек пе?", nk_save:"Жүкқұжатты сақтау", nk_cancel:"Сақтамау", nk_cancelq:"Бұл жүкқұжатты сақтамай алып тастау керек пе?",
+    nk_done:"✅ Жүкқұжат сақталды: {s} ₸", nk_dupq:"Мұндай жүкқұжат сақталған (күні, жеткізушісі, сомасы бірдей). Тағы сақтау керек пе?", nk_dirty:"Алдымен күндік сатып алу кестесін сақтаңыз: онда сақталмаған сомалар бар.",
+    nk_fill:"Белгіленген жолдарды толтырыңыз", nk_delq:"Жүкқұжатты болдырмау керек пе? Тауарлар қоймадан, сома сатып алудан шегеріледі.", nk_none:"Әзірге жүкқұжат жоқ", nk_norev:"Кешегі түсім жоқ, сомаларды өзіңіз жазыңыз", nk_undo:"Жүкқұжатты болдырмау", nk_badimg:"Фото ашылмады. Оны JPG етіп сақтаңыз",
     d_other:"осы күнге бөлек жазба тағы бар", d_daily:"Күндер бойынша сатып алу", d_more:"соңғы 60 жол көрсетілген, толығы — PDF-те", d_unsaved:"сақталмаған өзгерістер бар",
     tab_stock:"Қойма", p_today:"Бүгін", p_yesterday:"Кеше", p_week:"Апта", p_month:"Ай", all_points:"Барлық нүктелер", point:"Нүкте",
     k_prev:"Өткен кезең", t_hourly:"Сағат бойынша түсім", t_points:"Нүктелер бойынша",
@@ -1171,6 +1217,21 @@ async function loadStock(){
 }
 document.querySelectorAll("#invTabs button").forEach(b => b.onclick = () => { invTab = b.dataset.v; document.querySelectorAll("#invTabs button").forEach(x => x.classList.toggle("on", x === b)); renderInv(); });
 
+// загрузка склада и техкарт одним файлом
+$("#imPick").onclick = () => $("#imFile").click();
+$("#imFile").onchange = async () => {
+  const f = $("#imFile").files[0]; $("#imFile").value = ""; if (!f) return;
+  const send = async go => { const fd = new FormData(); fd.append("file", f); fd.append("go", go);
+    const r = await fetch("/api/inv/import", {method: "POST", body: fd}), d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : `${t("err_server")} (${r.status})`); return d; };
+  $("#imPick").disabled = true;
+  try {
+    const p = (await send(0)).plan, o = {d: dmy(p.day), a: p.items_new, b: p.items_old, c: p.dishes_new, e: p.dishes_old};
+    if (confirm(nkT("im_q", o))) { const d = await send(1); INV = d; POINTS = d.points; renderInv(); invMsg(nkT("im_ok", {a: p.items_new + p.items_old, c: p.dishes_new + p.dishes_old})); }
+  } catch (e) { invMsg(esc(e.message), true); }
+  $("#imPick").disabled = false;
+};
+
 // строки «продукт — количество — (цена)»
 function lineRows(id, {small = false, price = false, kinds = null} = {}){
   const box = $("#" + id), its = INV.items.filter(i => !kinds || kinds.includes(i.kind));
@@ -1195,8 +1256,8 @@ function renderInv(){
   const box = $("#invBox"), L = INV.locations, costs = INV.costs || {};
   let h = "";
   if (invTab === "stock") {
-    h = `<div class="card"><h3>📦 ${t("iv_stock")}</h3>${INV.items.length ? `<div class="md" style="overflow-x:auto"><table class="mtab"><tr><th>${t("iv_item")}</th>${L.map(l => `<th>${esc(l)}</th>`).join("")}<th>${t("iv_price")}</th><th></th></tr>
-      ${INV.items.map(i => `<tr><td><b>${esc(i.name)}</b> <small>${i.kind === "semi" ? "🏭" : ""}</small></td>${L.map(l => { const q = (INV.stock[i.id] || {})[l] || 0; return `<td class="${q < 0 ? "pos" : ""}">${q ? fmtQty(q, i.unit) : "·"}</td>`; }).join("")}
+    h = `<div class="card"><h3>📦 ${t("iv_stock")}</h3>${INV.items.length ? `<div class="md" style="overflow-x:auto"><table class="mtab"><tr><th>${t("iv_item")}</th>${L.map(l => `<th>${esc(l)}</th>`).join("")}<th>${t("im_norm")}</th><th>${t("iv_price")}</th><th></th></tr>
+      ${INV.items.map(i => `<tr><td><b>${esc(i.name)}</b> <small>${i.kind === "semi" ? "🏭" : ""}${i.supplier ? "<br>" + esc(i.supplier) : ""}</small></td>${L.map(l => { const q = (INV.stock[i.id] || {})[l] || 0; return `<td class="${q < 0 ? "pos" : ""}">${q ? fmtQty(q, i.unit) : "·"}</td>`; }).join("")}<td>${i.norm ? `${fmtQty(i.norm, i.unit)}${i.norm > ((INV.stock[i.id] || {})[INV.warehouse] || 0) ? `<br><small style="color:#fcd34d">${t("im_need")} ${fmtQty(i.norm - ((INV.stock[i.id] || {})[INV.warehouse] || 0), i.unit)}</small>` : ""}` : "—"}</td>
         <td>${costs[i.id] ? `${fmt(costs[i.id] * (i.unit === "pcs" ? 1 : 1000))} ₸/${uName(BIGU[i.unit])}` : "—"}</td><td class="st-act"><button data-idel="${i.id}" title="${t("st_del")}">🗑</button></td></tr>`).join("")}</table></div>` : `<small>${t("iv_noitems")}</small>`}</div>
       <div class="card"><h3>➕ ${t("iv_newitem")}</h3><div class="invform"><input class="dinp" id="niName" placeholder="${t("iv_name")}">
         <select class="dinp" id="niUnit"><option value="g">${t("iv_u_kg")}</option><option value="ml">${t("iv_u_l")}</option><option value="pcs">${t("iv_u_pcs")}</option></select>
@@ -1536,6 +1597,138 @@ function dayText(day, cells, sups, points){
 }
 const sendWA = txt => window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
 async function copyText(txt){ try { await navigator.clipboard.writeText(txt); return true; } catch { prompt("", txt); return false; } }
+
+// ---------- накладная по фото ----------
+let NK = null;
+const nkT = (k, o) => Object.entries(o).reduce((x, [a, b]) => x.replaceAll(`{${a}}`, b), t(k));
+const nkMsg = (txt, err) => { const m = $("#nkMsg"); m.className = err ? "err" : ""; m.textContent = txt; };
+async function nkShrink(f){ // фото с телефона весит 5–10 МБ: уменьшаем перед отправкой
+  if (f.type === "application/pdf") return f;
+  const url = URL.createObjectURL(f), img = new Image();
+  try {
+    img.src = url; await img.decode();
+    const k = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, "image/jpeg", .88));
+  } catch { throw new Error(t("nk_badimg")); } finally { URL.revokeObjectURL(url); }
+}
+$("#nkPick").onclick = () => $("#nkFile").click();
+$("#nkFile").onchange = async () => {
+  const files = [...$("#nkFile").files]; $("#nkFile").value = ""; if (!files.length) return;
+  if (NK && !confirm(t("nk_cancelq"))) return;
+  NK = null; $("#nkForm").innerHTML = ""; $("#nkPick").disabled = true; nkMsg(t("nk_wait"));
+  try {
+    const fd = new FormData();
+    for (const f of files) fd.append("files", await nkShrink(f), f.type === "application/pdf" ? "nakl.pdf" : "nakl.jpg");
+    const [r] = await Promise.all([fetch("/api/invoices/read", {method: "POST", body: fd}), invApi("/api/inv")]);
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.detail || `${t("err_server")} (${r.status})`);
+    if (!DAY) await loadDay();
+    NK = d; nkMsg(nkT("nk_check", {n: d.lines.length})); nkRender();
+  } catch (e) { nkMsg(e.message, true); }
+  $("#nkPick").disabled = false;
+};
+function nkRender(){
+  const o = (v, txt, sel) => `<option value="${esc(v)}" ${sel ? "selected" : ""}>${esc(txt)}</option>`, P = DAY.points;
+  $("#nkForm").innerHTML = `<div class="nktop">
+      <label>${t("date")}<input type="date" class="dinp" id="nkDay" max="${todayISO()}" value="${esc(NK.day || todayISO())}"></label>
+      <label>${t("b_sup")}<select class="dinp" id="nkSup">${o("", "— " + t("nk_choose") + " —")}${DAY.suppliers.map(s => o(s.id, s.name, s.id === NK.supplier_id)).join("")}</select></label>
+      <label>${t("point")}<select class="dinp" id="nkPoint">${o("", "— " + t("nk_choose") + " —")}${P.map((p, i) => o(i, p)).join("")}${o("split", t("nk_split"))}</select></label>
+      <label>${t("nk_loc")}<select class="dinp" id="nkLoc">${INV.locations.map(l => o(l, l, l === INV.warehouse)).join("")}${o("", t("nk_noloc"))}</select></label>
+      <label>${t("nk_total")}<input class="dinp" id="nkTotal" inputmode="decimal" autocomplete="off"></label></div>
+    <div class="nktop" id="nkSplit" hidden>${P.map((p, i) => `<label>${esc(p)}, ₸<input class="dinp" data-sp="${i}" inputmode="decimal" autocomplete="off"></label>`).join("")}</div>
+    <div id="nkLines"></div>
+    <p id="nkSum" style="margin:12px 0"></p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="main" id="nkSave" style="padding:12px 18px">${t("nk_save")}</button>
+      <button class="copy" style="float:none" id="nkAdd">+ ${t("iv_line")}</button><button class="copy" style="float:none" id="nkCancel">${t("nk_cancel")}</button></div>`;
+  NK.lines.forEach(nkRow);
+  const sum = nkLines().reduce((a, l) => a + l.sum, 0);
+  $("#nkTotal").value = fmtIn(NK.total || sum); moneyInput($("#nkTotal")); $("#nkTotal").addEventListener("input", () => { nkShare(); nkSums(); });
+  document.querySelectorAll("[data-sp]").forEach(moneyInput);
+  $("#nkPoint").onchange = () => { $("#nkSplit").hidden = $("#nkPoint").value !== "split"; nkShare(); };
+  $("#nkDay").onchange = nkShare;
+  $("#nkLoc").onchange = () => document.querySelectorAll(".nkl").forEach(r => r._upd());
+  $("#nkAdd").onclick = () => { nkRow({name: "", unit: "pcs"}); $("#nkLines").lastElementChild.querySelector(".v-n").focus(); };
+  $("#nkCancel").onclick = () => { if (!confirm(t("nk_cancelq"))) return; NK = null; $("#nkForm").innerHTML = ""; nkMsg(""); };
+  $("#nkSave").onclick = () => nkSave(false);
+  nkSums();
+}
+async function nkShare(){ // делим по доле выручки за день до накладной, как в «Разделить»
+  if ($("#nkPoint").value !== "split") return;
+  const d = new Date($("#nkDay").value + "T12:00:00Z"); if (isNaN(d)) return; d.setUTCDate(d.getUTCDate() - 1);
+  const day = d.toISOString().slice(0, 10), draft = NK;
+  try {
+    if (!NK.sh || NK.shDay !== day) { const r = await bApi(`/api/purchases/shares?day=${day}&days=1`); if (NK !== draft) return; NK.sh = r; NK.shDay = day; }
+    if (!NK.sh.total) return nkMsg(t("nk_norev"));
+    const total = dNum($("#nkTotal").value), v = DAY.points.map(p => Math.round(total * (NK.sh.shares[p] || 0)));
+    v[v.indexOf(Math.max(...v))] += Math.round((total - v.reduce((a, b) => a + b, 0)) * 100) / 100;
+    document.querySelectorAll("[data-sp]").forEach(i => i.value = fmtIn(v[+i.dataset.sp]));
+  } catch (e) { nkMsg(t("nk_norev")); }
+}
+function nkRow(ln){
+  const r = document.createElement("div"); r.className = "nkl";
+  const num = v => v == null ? "" : String(v).replace(".", ",");
+  r.innerHTML = `<label class="nk-n">${t("iv_item")}<input class="dinp v-n" value="${esc(ln.name)}" maxlength="80"></label>
+    <label class="nk-i">${t("nk_stock")}<select class="dinp v-i"><option value="">${t("nk_new")}</option>${INV.items.map(i => `<option value="${i.id}" ${i.id === ln.item_id ? "selected" : ""}>${esc(i.name)}</option>`).join("")}</select></label>
+    <label class="nk-q">${t("iv_qty")}<input class="dinp v-q" inputmode="decimal" autocomplete="off" value="${num(ln.qty)}"></label>
+    <label class="nk-u">${t("nk_unit")}<select class="dinp v-u">${["kg", "l", "pcs"].map(u => `<option value="${u}" ${u === ln.unit ? "selected" : ""}>${uName(u)}</option>`).join("")}</select></label>
+    <label class="nk-p">${t("iv_price")}<input class="dinp v-p" inputmode="decimal" autocomplete="off" value="${num(ln.price)}"></label>
+    <span class="nksum"></span><button class="copy nkx" title="${t("st_del")}" aria-label="${t("st_del")}">✕</button><div class="nknote"></div>`;
+  const f = c => r.querySelector(c); let touched = false;
+  r._get = () => { const qty = dNum(f(".v-q").value), price = dNum(f(".v-p").value), calc = qty * price;
+    return {name: f(".v-n").value.trim(), item_id: +f(".v-i").value || null, qty, unit: f(".v-u").value, price, sum: !touched && ln.sum && Math.abs(ln.sum - calc) < 5 ? ln.sum : calc}; };
+  r._upd = () => {
+    const l = r._get(), it = l.item_id ? itemById(l.item_id) : null, n = [];
+    r._empty = l.name.length < 2 || !l.qty || !l.price; r._unit = !!(it && $("#nkLoc").value && BIGU[it.unit] !== l.unit);
+    if (ln.unsure && !touched) n.push(t("nk_unsure"));
+    if (!touched && ln.sum && Math.abs(ln.sum - l.qty * l.price) >= 5) n.push(nkT("nk_mis", {s: fmt(ln.sum), c: fmt(l.qty * l.price)}));
+    if (r._unit) n.push(nkT("nk_unitbad", {u: uName(BIGU[it.unit])}));
+    else if (it && it.price && l.price) { const p = Math.round((l.price / it.price - 1) * 100); if (p) n.push(nkT(p > 0 ? "nk_up" : "nk_down", {p: Math.abs(p), o: fmt(it.price)})); }
+    f(".nksum").textContent = fmt(l.sum) + " ₸"; f(".nknote").textContent = n.join(". ");
+    r.classList.toggle("bad", r._empty || r._unit || (!touched && (ln.unsure || (ln.sum && Math.abs(ln.sum - l.qty * l.price) >= 5))));
+    nkSums();
+  };
+  r.querySelectorAll(".v-n,.v-q,.v-p").forEach(i => i.oninput = () => { touched = true; r._upd(); });
+  f(".v-u").onchange = f(".v-i").onchange = () => r._upd();
+  f(".nkx").onclick = () => { r.remove(); nkSums(); };
+  $("#nkLines").appendChild(r); r._upd();
+}
+const nkLines = () => [...document.querySelectorAll(".nkl")].map(r => r._get());
+function nkSums(){
+  const el = $("#nkSum"); if (!el || !$("#nkTotal").value) return 0;
+  const s = nkLines().reduce((a, l) => a + l.sum, 0), d = Math.round(s - dNum($("#nkTotal").value));
+  el.className = Math.abs(d) >= 5 ? "err" : ""; el.textContent = Math.abs(d) >= 5 ? nkT("nk_diff", {s: fmt(s), d: fmt(Math.abs(d))}) : "✅ " + nkT("nk_ok", {s: fmt(dNum($("#nkTotal").value))});
+  return Math.abs(d) >= 5 ? Math.abs(d) : 0;
+}
+async function nkSave(force){
+  if (dDirty) return nkMsg(t("nk_dirty"), true); // иначе старая таблица дня затёрла бы сумму накладной
+  const rows = [...document.querySelectorAll(".nkl")], bad = rows.find(r => r._empty || r._unit);
+  if (bad) { bad.scrollIntoView({block: "center"}); return nkMsg(t("nk_fill"), true); }
+  const total = dNum($("#nkTotal").value), pt = $("#nkPoint").value, split = {};
+  if (!$("#nkSup").value) { $("#nkSup").focus(); return nkMsg(t("b_choose"), true); }
+  if (pt === "") { $("#nkPoint").focus(); return nkMsg(`${t("point")}: ${t("nk_choose")}`, true); }
+  if (pt === "split") document.querySelectorAll("[data-sp]").forEach(i => { const v = dNum(i.value); if (v) split[DAY.points[+i.dataset.sp]] = v; }); else split[DAY.points[+pt]] = total;
+  const diff = nkSums(); if (!force && diff && !confirm(nkT("nk_diffq", {d: fmt(diff)}))) return;
+  const day = $("#nkDay").value; $("#nkSave").disabled = true;
+  try {
+    const r = await fetch("/api/invoices", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({day, supplier_id: +$("#nkSup").value, total, split, loc: $("#nkLoc").value, lines: nkLines(), force})});
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 409) { $("#nkSave").disabled = false; if (confirm(t("nk_dupq"))) return nkSave(true); return; }
+    if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : `${t("err_server")} (${r.status})`);
+    NK = null; $("#nkForm").innerHTML = ""; nkMsg(nkT("nk_done", {s: fmt(total)}));
+    $("#dDay").value = day; await loadDay(); loadBuyDays(); if ($("#nkOld").open) nkList();
+  } catch (e) { nkMsg(e.message, true); if ($("#nkSave")) $("#nkSave").disabled = false; }
+}
+async function nkList(){
+  let L; try { L = (await bApi("/api/invoices")).invoices; } catch (e) { $("#nkList").textContent = e.message; return; }
+  $("#nkList").innerHTML = L.map(n => `<details class="rcard"><summary><b>${dmy(n.day)}</b> · ${esc(n.supplier)} · <b>${fmt(n.total)} ₸</b> <small>${esc(Object.keys(n.split).join(", "))}</small></summary>
+    <div class="md" style="overflow-x:auto;margin:8px 0"><table>${n.lines.map(l => `<tr><td>${esc(l.name)}</td><td>${String(l.qty).replace(".", ",")} ${uName(l.unit)}</td><td>${fmt(l.price)} ₸</td><td style="text-align:right">${fmt(l.qty * l.price)} ₸</td></tr>`).join("")}</table></div>
+    <button class="copy" style="float:none" data-nkdel="${n.id}">${t("nk_undo")}</button></details>`).join("") || `<small>${t("nk_none")}</small>`;
+  document.querySelectorAll("[data-nkdel]").forEach(b => b.onclick = async () => {
+    if (dDirty) return nkMsg(t("nk_dirty"), true);
+    if (!confirm(t("nk_delq"))) return;
+    try { await bApi("/api/invoices/" + b.dataset.nkdel, "DELETE"); await loadDay(); loadBuyDays(); nkList(); } catch (e) { nkMsg(e.message, true); } });
+}
+$("#nkOld").addEventListener("toggle", () => { if ($("#nkOld").open) nkList(); });
 
 // ---------- закуп за день: таблица точки × поставщики ----------
 async function loadDay(){

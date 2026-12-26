@@ -4,6 +4,7 @@
 Количество — в базовых единицах: граммы (g), миллилитры (ml), штуки (pcs).
 """
 import json
+import re
 from datetime import datetime
 
 import memory
@@ -28,6 +29,12 @@ def init():
         _run("ALTER TABLE item_costs ADD COLUMN IF NOT EXISTS parts TEXT" if memory.USE_PG else "ALTER TABLE item_costs ADD COLUMN parts TEXT")
     except Exception:
         pass
+    _run("CREATE TABLE IF NOT EXISTS dish_names (alias TEXT PRIMARY KEY, dish TEXT NOT NULL)")
+    for col in ("norm REAL", "supplier TEXT"):   # норма запаса на складе (в базовых единицах) и у кого закупаем
+        try:
+            _run(f"ALTER TABLE inv_items ADD COLUMN {'IF NOT EXISTS ' if memory.USE_PG else ''}{col}")
+        except Exception:
+            pass
     # один раз: перенести старый «Склад» (остатки по строкам) в новый учёт
     if not _run("SELECT v FROM settings WHERE k = 'inv_migrated_v1'", fetch="one"):
         try:
@@ -42,6 +49,25 @@ def init():
         except Exception:
             pass
         _run("INSERT INTO settings(k, v) VALUES ('inv_migrated_v1', ?)", (_now(),))
+
+
+def norm_dish(name) -> str:
+    """«Крылья 8шт» = «Крылья 8 шт», «Coca-Cola 1L» = «Coca-Cola 1л», «Sprite 0,5» = «Sprite 0.5»."""
+    s = " ".join(str(name or "").lower().replace("ё", "е").split())
+    s = re.sub(r"(?<=\d),(?=\d)", ".", s)
+    s = re.sub(r"(\d)\s*(?:l|л)\b", r"\1л", s)
+    s = re.sub(r"(\d)\s*шт\b", r"\1 шт", s)
+    return re.sub(r"(\d\.\d+)л\b", r"\1", s)
+
+
+def dish_aliases() -> dict:
+    """{написание на кассе: основное название} — одно блюдо на разных кассах записано по-разному."""
+    return {r["alias"]: r["dish"] for r in _run("SELECT alias, dish FROM dish_names", fetch="all")}
+
+
+def dish_key(name, aliases: dict) -> str:
+    k = norm_dish(name)
+    return aliases.get(k, k)
 
 
 def locations() -> list:
@@ -288,7 +314,8 @@ def state() -> dict:
 def control(frm: str, to: str, sold: dict) -> dict:
     """sold = {точка: {блюдо: {qty, net, est}}} из Paloma.
     Для каждой точки и продукта: отгружено за период, должно было уйти по техкартам, разница, пересчёт."""
-    cards = {d["dish"].strip().lower(): d for d in dishes()}
+    al = dish_aliases()
+    cards = {dish_key(d["dish"], al): d for d in dishes()}
     costs = unit_costs()
     its = {r["id"]: r for r in _run("SELECT * FROM inv_items", fetch="all")}
     shipped, counted = {}, {}
@@ -301,7 +328,7 @@ def control(frm: str, to: str, sold: dict) -> dict:
     for point in memory.points():
         need, no_card, dish_rows = {}, [], []
         for dish, v in (sold.get(point) or {}).items():
-            c = cards.get(dish.strip().lower())
+            c = cards.get(dish_key(dish, al))
             if not c:
                 if v["qty"] or v["net"]:
                     no_card.append({"dish": dish, "qty": v["qty"], "net": v["net"]})
@@ -340,13 +367,14 @@ def sync_sales(sold_fn, max_days: int = 21) -> int:
     if not _sync_lock.acquire(blocking=False):
         return 0
     try:
-        cards = {d["dish"].strip().lower(): d for d in dishes()}
+        al = dish_aliases()
+        cards = {dish_key(d["dish"], al): d for d in dishes()}
         if not cards:
             return 0
         today = local_now().date()
         done = 0
         for point in memory.points():
-            first = _run("SELECT MIN(day) AS d FROM inv_moves WHERE loc = ? AND kind IN ('ship_in', 'count')", (point,), fetch="one")["d"]
+            first = _run("SELECT MIN(day) AS d FROM inv_moves WHERE loc = ? AND kind IN ('ship_in', 'count', 'import')", (point,), fetch="one")["d"]
             if not first:
                 continue
             d = max(datetime.strptime(first, "%Y-%m-%d").date(), today - timedelta(days=max_days))
@@ -356,7 +384,7 @@ def sync_sales(sold_fn, max_days: int = 21) -> int:
                     sold = (sold_fn(d.isoformat(), d.isoformat()) or {}).get(point) or {}
                     need = {}
                     for dish, v in sold.items():
-                        c = cards.get(dish.strip().lower())
+                        c = cards.get(dish_key(dish, al))
                         for ing in (c["ingredients"] if c else []):
                             need[ing["item_id"]] = need.get(ing["item_id"], 0) + ing["qty"] * (v.get("qty") or 0)
                     for iid, q in need.items():
@@ -401,7 +429,7 @@ def cost_parts() -> dict:
 
 def costs_map() -> dict:
     """{название в нижнем регистре: (себестоимость, источник)}. Своя цифра важнее техкарты."""
-    out = {}
+    out, al = {}, dish_aliases()
     uc = unit_costs()
     for d in dishes():
         total, ok = 0.0, bool(d["ingredients"])
@@ -412,16 +440,16 @@ def costs_map() -> dict:
                 break
             total += c * ing["qty"]
         if ok and total > 0:
-            out[d["dish"].strip().lower()] = (total, "card")
+            out[dish_key(d["dish"], al)] = (total, "card")
     for r in _run("SELECT name, cost FROM item_costs", fetch="all"):
-        out[r["name"].strip().lower()] = (r["cost"], "manual")
+        out[r["name"].strip().lower()] = out[dish_key(r["name"], al)] = (r["cost"], "manual")
     return out
 
 
 def profit(rev: dict, sold_days: dict, point: str = "") -> dict:
     """rev = {точка: {день: выручка}}, sold_days = {день: {точка: {позиция: {qty, net}}}}.
     Доход = выручка − себестоимость проданного (кол-во × себестоимость позиции)."""
-    cm = costs_map()
+    cm, al = costs_map(), dish_aliases()
     pts = [p for p in memory.points() if not point or p == point]
     days, items, by_point = [], {}, {p: {"rev": 0.0, "cogs": 0.0, "net": 0.0, "covered": 0.0} for p in pts}
     for day in sorted(set(sold_days) | {d for p in pts for d in (rev.get(p) or {})}):
@@ -431,7 +459,7 @@ def profit(rev: dict, sold_days: dict, point: str = "") -> dict:
             cogs = net = cov = 0.0
             for name, v in ((sold_days.get(day) or {}).get(p) or {}).items():
                 q, n = v.get("qty") or 0, v.get("net") or 0
-                c = cm.get(name.strip().lower())
+                c = cm.get(name.strip().lower()) or cm.get(dish_key(name, al))
                 key = " ".join(name.lower().split())  # «Донер Куриный» и «Донер куриный» — одна позиция
                 it = items.setdefault(key, {"name": name, "qty": 0.0, "net": 0.0, "cost": c[0] if c else None, "source": c[1] if c else None, "_v": {}})
                 it["_v"][name] = it["_v"].get(name, 0) + q
