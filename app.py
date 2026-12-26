@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-26.5"
+APP_VERSION = "2026-12-26.6"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -67,71 +67,6 @@ try:
 except Exception as _e:
     print('seed_fixed_once:', _e)
 
-
-def _seed_limits():
-    """Одноразово: минимумы, нормы и режим закупа из зашифрованного файла, остатки точек на 17:01."""
-    key, f = os.getenv("STOCK_SEED_KEY", "").strip(), BASE / "seed.enc"
-    if not key or not f.exists() or memory.get_setting("inv_seed_limits", ""):
-        return
-    import json as _j
-    from cryptography.fernet import Fernet
-    from invoices import _tx
-    d = _j.loads(Fernet(key.encode()).decrypt(f.read_bytes()))
-    its, pts, day = {i["name"]: i for i in inventory.items()}, memory.points(), memory.get_setting("inv_import_day", "")
-    pts = [next(p for p in pts if p.startswith(x)) for x in ("28", "13", "Озен")]
-    now, res = memory._now(), {"limits": 0, "zero": 0, "stock": 0, "skip": []}
-    mv = memory._run("SELECT id, item_id, loc, kind FROM inv_moves", fetch="all")
-    cards, al = stockroom._cards()
-    sold = stockroom._sold(day, day)[0] if day == memory.local_now().date().isoformat() else {}
-    need = stockroom._need(sold, cards, al)
-    ok = {p for p in pts if p in need and all(m["kind"] == "import" for m in mv if m["loc"] == p)}   # точку уже правили руками, не трогаем
-    imp, have = {(m["item_id"], m["loc"]): m["id"] for m in mv if m["kind"] == "import"}, {(m["item_id"], m["loc"]) for m in mv}
-
-    def work(q):
-        def ins(iid, loc, x, fact):
-            q("INSERT INTO inv_moves(day, item_id, loc, qty, kind, ref, note, fact, created) VALUES (?, ?, ?, ?, 'import', 'imp-seed2', 'остатки из файла', ?, ?)", (day, iid, loc, x, fact, now))
-        for name, *cs in d["rows"]:
-            it = its.get(name)
-            if not it:
-                res["skip"].append(name)
-                continue
-            m = 1 if it["unit"] == "pcs" else 1000
-            for p, (lo, norm, left) in zip(pts, cs):
-                if (lo or norm) and not q("SELECT 1 AS x FROM inv_limits WHERE item_id = ? AND loc = ?", (it["id"], p)).fetchone():
-                    q("INSERT INTO inv_limits(item_id, loc, min_qty, norm) VALUES (?, ?, ?, ?)", (it["id"], p, lo and lo * m, norm and norm * m))
-                    res["limits"] += 1
-                if left is None or not day:
-                    continue
-                k, spent = (it["id"], p), need.get(p, {}).get(it["id"], 0)
-                if p in ok:
-                    if k in imp:
-                        q("UPDATE inv_moves SET qty = ?, fact = ?, created = ? WHERE id = ?", (left * m + spent, left * m, now, imp[k]))
-                    else:
-                        ins(it["id"], p, left * m + spent, left * m)
-                    res["stock"] += 1
-                elif k not in have and not left:
-                    ins(it["id"], p, 0, 0)
-                    res["zero"] += 1
-        for name in d["wh0"]:
-            if day and name in its and (its[name]["id"], inventory.WAREHOUSE) not in have:
-                ins(its[name]["id"], inventory.WAREHOUSE, 0, 0)
-                res["zero"] += 1
-        for name in d["sales"]:
-            q("UPDATE inv_items SET buy = 'sales' WHERE name = ?", (name,))
-        for name in d["nowa"]:
-            q("UPDATE inv_items SET wa = 0 WHERE name = ?", (name,))
-        for p in ok:
-            q("DELETE FROM settings WHERE k = ?", (f"invsale:{p}:{day}",))
-        q("INSERT INTO settings(k, v) VALUES ('inv_seed_limits', ?)", (now,))
-    with inventory._sync_lock:
-        _tx(work)
-    print("SEED2 done:", res, "live points:", sorted(ok), flush=True)
-
-
-try:
-    _seed_limits()
-except Exception as _e:
-    print("SEED2 error:", type(_e).__name__, _e, flush=True)
 _mc = memory.memory_context
 memory.memory_context = lambda: _mc() + customers.crm_context()   # агенты видят и клиентов
 

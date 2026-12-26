@@ -16,12 +16,51 @@ DB_PATH = Path(__file__).parent / "foodhouse.db"
 _lock = threading.Lock()
 
 
-def _connect():
-    if USE_PG:
+class _Kept:
+    """Соединение с Postgres, которое не закрывается между запросами: новое до далёкой базы открывается полсекунды.
+    Пользоваться только под _lock."""
+    conn, used = None, 0.0
+
+    def open(self):
+        import time
+
         import psycopg
         from psycopg.rows import dict_row
+        c = _Kept.conn
+        if c is not None and not c.closed and time.time() - _Kept.used > 20:     # база могла уснуть и оборвать связь
+            try:
+                c.execute("SELECT 1")
+                c.rollback()
+            except Exception:
+                try:
+                    c.close()
+                except Exception:
+                    pass
+        if c is None or c.closed or c.broken:
+            _Kept.conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, prepare_threshold=None)
+        _Kept.used = time.time()
+        return self
 
-        return psycopg.connect(DATABASE_URL, row_factory=dict_row)
+    def cursor(self):
+        return _Kept.conn.cursor()
+
+    def commit(self):
+        _Kept.conn.commit()
+
+    def rollback(self):
+        if not _Kept.conn.closed:
+            _Kept.conn.rollback()
+
+    def close(self):
+        try:
+            self.rollback()          # после ошибки не оставлять открытую транзакцию
+        except Exception:
+            _Kept.conn.close()
+
+
+def _connect():
+    if USE_PG:
+        return _Kept().open()
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn

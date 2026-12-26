@@ -34,9 +34,8 @@ def init():
             _run("INSERT INTO inv_limits(item_id, loc, norm) VALUES (?, ?, ?)", (r["id"], inv.WAREHOUSE, r["norm"]))
         memory.set_setting("inv_limits_v1", _now())
     # старые пересчёты без факта: факт = сумма движений на тот момент
-    for r in _run("SELECT id, item_id, loc FROM inv_moves WHERE kind IN ('count', 'import') AND fact IS NULL", fetch="all"):
-        s = _run("SELECT SUM(qty) AS q FROM inv_moves WHERE item_id = ? AND loc = ? AND id <= ?", (r["item_id"], r["loc"], r["id"]), fetch="one")["q"]
-        _run("UPDATE inv_moves SET fact = ? WHERE id = ?", (s or 0, r["id"]))
+    _run("UPDATE inv_moves SET fact = (SELECT COALESCE(SUM(p.qty), 0) FROM inv_moves p WHERE p.item_id = inv_moves.item_id AND p.loc = inv_moves.loc AND p.id <= inv_moves.id) "
+         "WHERE kind IN ('count', 'import') AND fact IS NULL")
 
 
 # ---------- продажи → расход продуктов ----------
@@ -222,11 +221,15 @@ def absorb(q, iid: int, loc: str, day: str, qty: float, mid: int = 0):
             return
 
 
-def _ins(q, day, iid, loc, qty, kind, ref, note="", price=None, fact=None, now=None):
-    if kind not in COUNTS:
-        absorb(q, iid, loc, day, qty)
-    q("INSERT INTO inv_moves(day, item_id, loc, qty, kind, ref, note, price, fact, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      (day, iid, loc, qty, kind, ref, note, price, fact, now or _now()))
+def _ins(q, rows: list, day, kind, ref, note="", now=None):
+    """Записать движения одним запросом. rows = [(продукт, место, кол-во, вид или None, цена, факт)]"""
+    past = day < local_now().date().isoformat()
+    vals = []
+    for iid, loc, qty, k, price, fact in rows:
+        if past and (k or kind) not in COUNTS:
+            absorb(q, iid, loc, day, qty)
+        vals += [day, iid, loc, qty, k or kind, ref, note, price, fact, now or _now()]
+    q("INSERT INTO inv_moves(day, item_id, loc, qty, kind, ref, note, price, fact, created) VALUES " + ", ".join(["(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"] * len(rows)), vals)
 
 
 def _num(v, name, zero=False):
@@ -296,18 +299,16 @@ def entry(d: dict) -> int:
         day, rows = _day(None), _count_rows(loc, lines, _live_for(loc))
 
         def work(q):
-            for iid, delta, fact in rows:
-                _ins(q, day, iid, loc, delta, "count", ref, note, fact=fact, now=now)
+            _ins(q, [(iid, loc, delta, None, None, fact) for iid, delta, fact in rows], day, "count", ref, note, now)
     else:
         day = _day(d.get("day"))
         k = "ship_in" if kind == "in" and loc != inv.WAREHOUSE else kind      # приход сразу на точку = отгрузка точке (для контроля)
 
         def work(q):
-            for iid, x in lines.items():
-                p = prices[iid] if kind == "in" else None
-                if p:
-                    q("UPDATE inv_items SET price = ? WHERE id = ?", (p, iid))
-                _ins(q, day, iid, loc, x if kind == "in" else -x, k, ref, note, p, now=now)
+            pay = {iid: p for iid, p in prices.items() if p} if kind == "in" else {}
+            for iid, p in pay.items():
+                q("UPDATE inv_items SET price = ? WHERE id = ?", (p, iid))
+            _ins(q, [(iid, loc, x if kind == "in" else -x, None, pay.get(iid), None) for iid, x in lines.items()], day, k, ref, note, now)
     _tx(work)
     return len(lines)
 
@@ -329,9 +330,7 @@ def transfer(d: dict) -> int:
     ref, now = inv._ref("ship"), _now()
 
     def work(q):
-        for iid, x in lines.items():
-            _ins(q, day, iid, inv.WAREHOUSE, -x, "ship_out", ref, note, now=now)
-            _ins(q, day, iid, to, x, "ship_in", ref, note, now=now)
+        _ins(q, [r for iid, x in lines.items() for r in ((iid, inv.WAREHOUSE, -x, "ship_out", None, None), (iid, to, x, "ship_in", None, None))], day, "", ref, note, now)
     _tx(work)
     return len(lines)
 
@@ -347,8 +346,7 @@ def clear(loc: str) -> int:
     rows, day, ref, now = _count_rows(loc, facts, st), _day(None), inv._ref("cnt"), _now()
 
     def work(q):
-        for iid, delta, fact in rows:
-            _ins(q, day, iid, loc, delta, "count", ref, "очистка остатка", fact=fact, now=now)
+        _ins(q, [(iid, loc, delta, None, None, fact) for iid, delta, fact in rows], day, "count", ref, "очистка остатка", now)
     _tx(work)
     return len(rows)
 
@@ -475,8 +473,8 @@ def items_save(d: dict) -> int:
                 q("DELETE FROM inv_limits WHERE item_id = ? AND loc = ?", (iid, loc))
                 if mn or nm:
                     q("INSERT INTO inv_limits(item_id, loc, min_qty, norm) VALUES (?, ?, ?, ?)", (iid, loc, mn, nm))
-        for iid, delta, fact in rows:
-            _ins(q, day, iid, loc, delta, "count", ref, "стартовый остаток", fact=fact, now=now)
+        if rows:
+            _ins(q, [(iid, loc, delta, None, None, fact) for iid, delta, fact in rows], day, "count", ref, "стартовый остаток", now)
     _tx(work)
     return len(plan)
 
