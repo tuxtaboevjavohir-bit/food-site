@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parent / ".env")
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile  # noqa: E402
+from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile  # noqa: E402
 import hashlib  # noqa: E402
 import hmac  # noqa: E402
 
@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-26.4"
+APP_VERSION = "2026-12-26.5"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -58,12 +58,80 @@ import inventory  # noqa: E402
 inventory.init()
 import invoices  # noqa: E402
 invoices.init()
+import stockroom  # noqa: E402
+stockroom.init()
 import customers  # noqa: E402
 customers.init()
 try:
     memory.seed_fixed_once()
 except Exception as _e:
     print('seed_fixed_once:', _e)
+
+
+def _seed_limits():
+    """Одноразово: минимумы, нормы и режим закупа из зашифрованного файла, остатки точек на 17:01."""
+    key, f = os.getenv("STOCK_SEED_KEY", "").strip(), BASE / "seed.enc"
+    if not key or not f.exists() or memory.get_setting("inv_seed_limits", ""):
+        return
+    import json as _j
+    from cryptography.fernet import Fernet
+    from invoices import _tx
+    d = _j.loads(Fernet(key.encode()).decrypt(f.read_bytes()))
+    its, pts, day = {i["name"]: i for i in inventory.items()}, memory.points(), memory.get_setting("inv_import_day", "")
+    pts = [next(p for p in pts if p.startswith(x)) for x in ("28", "13", "Озен")]
+    now, res = memory._now(), {"limits": 0, "zero": 0, "stock": 0, "skip": []}
+    mv = memory._run("SELECT id, item_id, loc, kind FROM inv_moves", fetch="all")
+    cards, al = stockroom._cards()
+    sold = stockroom._sold(day, day)[0] if day == memory.local_now().date().isoformat() else {}
+    need = stockroom._need(sold, cards, al)
+    ok = {p for p in pts if p in need and all(m["kind"] == "import" for m in mv if m["loc"] == p)}   # точку уже правили руками, не трогаем
+    imp, have = {(m["item_id"], m["loc"]): m["id"] for m in mv if m["kind"] == "import"}, {(m["item_id"], m["loc"]) for m in mv}
+
+    def work(q):
+        def ins(iid, loc, x, fact):
+            q("INSERT INTO inv_moves(day, item_id, loc, qty, kind, ref, note, fact, created) VALUES (?, ?, ?, ?, 'import', 'imp-seed2', 'остатки из файла', ?, ?)", (day, iid, loc, x, fact, now))
+        for name, *cs in d["rows"]:
+            it = its.get(name)
+            if not it:
+                res["skip"].append(name)
+                continue
+            m = 1 if it["unit"] == "pcs" else 1000
+            for p, (lo, norm, left) in zip(pts, cs):
+                if (lo or norm) and not q("SELECT 1 AS x FROM inv_limits WHERE item_id = ? AND loc = ?", (it["id"], p)).fetchone():
+                    q("INSERT INTO inv_limits(item_id, loc, min_qty, norm) VALUES (?, ?, ?, ?)", (it["id"], p, lo and lo * m, norm and norm * m))
+                    res["limits"] += 1
+                if left is None or not day:
+                    continue
+                k, spent = (it["id"], p), need.get(p, {}).get(it["id"], 0)
+                if p in ok:
+                    if k in imp:
+                        q("UPDATE inv_moves SET qty = ?, fact = ?, created = ? WHERE id = ?", (left * m + spent, left * m, now, imp[k]))
+                    else:
+                        ins(it["id"], p, left * m + spent, left * m)
+                    res["stock"] += 1
+                elif k not in have and not left:
+                    ins(it["id"], p, 0, 0)
+                    res["zero"] += 1
+        for name in d["wh0"]:
+            if day and name in its and (its[name]["id"], inventory.WAREHOUSE) not in have:
+                ins(its[name]["id"], inventory.WAREHOUSE, 0, 0)
+                res["zero"] += 1
+        for name in d["sales"]:
+            q("UPDATE inv_items SET buy = 'sales' WHERE name = ?", (name,))
+        for name in d["nowa"]:
+            q("UPDATE inv_items SET wa = 0 WHERE name = ?", (name,))
+        for p in ok:
+            q("DELETE FROM settings WHERE k = ?", (f"invsale:{p}:{day}",))
+        q("INSERT INTO settings(k, v) VALUES ('inv_seed_limits', ?)", (now,))
+    with inventory._sync_lock:
+        _tx(work)
+    print("SEED2 done:", res, "live points:", sorted(ok), flush=True)
+
+
+try:
+    _seed_limits()
+except Exception as _e:
+    print("SEED2 error:", type(_e).__name__, _e, flush=True)
 _mc = memory.memory_context
 memory.memory_context = lambda: _mc() + customers.crm_context()   # агенты видят и клиентов
 
@@ -136,6 +204,23 @@ def index():
 
 # ---------- файлы 3D-офиса ----------
 STATIC_JS = {"three.module.min.js", "OrbitControls.js", "office3d.js", "qrcode.js"}
+
+
+@app.get("/stock_ui.js")
+def stock_ui_js():
+    return FileResponse(BASE / "stock_ui.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/stock_ui.css")
+def stock_ui_css():
+    return FileResponse(BASE / "stock_ui.css", media_type="text/css", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/fonts/{name}")
+def fonts(name: str):
+    if name not in ("golos-latin.woff2", "golos-cyrillic.woff2", "golos-cyrillic-ext.woff2"):
+        raise HTTPException(404)
+    return FileResponse(BASE / name, media_type="font/woff2", headers={"Cache-Control": "public, max-age=2592000"})
 
 
 @app.get("/{name}.js")
@@ -921,21 +1006,6 @@ def invoices_del(iid: int):
 
 
 # ---------- учёт продуктов: склад → цех → точки → продажи ----------
-class InvItem(BaseModel):
-    name: str
-    unit: str = "g"
-    kind: str = "raw"
-    price: float | None = None
-
-
-class InvDoc(BaseModel):
-    day: str = ""
-    loc: str = ""
-    point: str = ""
-    note: str = ""
-    lines: list = []
-
-
 class InvRecipe(BaseModel):
     item_id: int
     out_qty: float
@@ -949,11 +1019,6 @@ class InvProduce(BaseModel):
     unit: str = "kg"
     day: str = ""
     who: str = ""
-
-
-class DishCard(BaseModel):
-    dish: str
-    ingredients: list = []
 
 
 def _inv(fn, *a):
@@ -984,41 +1049,6 @@ def inv_get():
     return inventory.state()
 
 
-@app.post("/api/inv/items")
-def inv_item_add(body: InvItem):
-    return _inv(inventory.item_save, body.model_dump())
-
-
-@app.put("/api/inv/items/{iid}")
-def inv_item_put(iid: int, body: InvItem):
-    return _inv(inventory.item_save, body.model_dump(), iid)
-
-
-@app.delete("/api/inv/items/{iid}")
-def inv_item_del(iid: int):
-    return _inv(inventory.item_delete, iid)
-
-
-@app.post("/api/inv/receive")
-def inv_receive(body: InvDoc):
-    return _inv(inventory.receive, body.model_dump())
-
-
-@app.post("/api/inv/ship")
-def inv_ship(body: InvDoc):
-    return _inv(inventory.ship, body.model_dump())
-
-
-@app.post("/api/inv/count")
-def inv_count(body: InvDoc):
-    return _inv(inventory.count, body.model_dump())
-
-
-@app.post("/api/inv/writeoff")
-def inv_writeoff(body: InvDoc):
-    return _inv(inventory.writeoff, body.model_dump())
-
-
 @app.post("/api/inv/recipes")
 def inv_recipe(body: InvRecipe):
     return _inv(inventory.recipe_save, body.model_dump())
@@ -1032,16 +1062,6 @@ def inv_recipe_del(rid: int):
 @app.post("/api/inv/produce")
 def inv_produce(body: InvProduce):
     return _inv(inventory.produce, body.model_dump())
-
-
-@app.post("/api/inv/dishes")
-def inv_dish(body: DishCard):
-    return _inv(inventory.dish_save, body.model_dump())
-
-
-@app.delete("/api/inv/dishes/{did}")
-def inv_dish_del(did: int):
-    return _inv(inventory.dish_delete, did)
 
 
 @app.post("/api/inv/import")
@@ -1061,22 +1081,95 @@ def inv_import(file: UploadFile = File(...), go: int = Form(0)):
         raise HTTPException(400, str(e))
 
 
-@app.get("/api/inv/menu")
-def inv_menu():
-    """Названия блюд из Paloma (для техкарт) + меню, загруженное на сайт."""
-    names = set()
+# ---------- разделы «Склад», «Ингредиенты», «Техкарты» ----------
+def _range30(frm: str, to: str) -> tuple:
+    from datetime import date
+    t = memory.local_now().date()
     try:
-        for a in paloma.accounts():
-            names.update(paloma.item_names(a).values())
-    except Exception:
-        pass
-    try:
-        for m in memory.list_menu():
-            if m.get("name"):
-                names.add(m["name"])
-    except Exception:
-        pass
-    return {"dishes": sorted(n for n in names if n)}
+        a, b = date.fromisoformat(frm or t.isoformat()), min(t, date.fromisoformat(to or t.isoformat()))
+    except ValueError:
+        raise HTTPException(400, "Проверьте даты")
+    if a > b:
+        raise HTTPException(400, "Первая дата позже второй")
+    return a.isoformat(), b.isoformat()
+
+
+@app.get("/api/wh")
+def wh_get(frm: str = "", to: str = "", fresh: int = 0):
+    a, b = _range30(frm, to)
+    _inv_sync_bg()
+    return stockroom.overview(a, b, bool(fresh))
+
+
+@app.get("/api/wh/history")
+def wh_history(place: str = "", frm: str = "", to: str = ""):
+    return stockroom.history(place, *_range30(frm, to))
+
+
+@app.get("/api/wh/buy")
+def wh_buy():
+    return stockroom.buy_list()
+
+
+@app.delete("/api/wh/moves/{mid}")
+def wh_move_del(mid: int):
+    _ve(stockroom.move_delete, mid)
+    return {"ok": True}
+
+
+@app.post("/api/wh/entry")
+def wh_entry(body: dict = Body(...)):
+    return {"n": _ve(stockroom.entry, body)}
+
+
+@app.post("/api/wh/transfer")
+def wh_transfer(body: dict = Body(...)):
+    return {"n": _ve(stockroom.transfer, body)}
+
+
+@app.post("/api/wh/clear")
+def wh_clear(body: dict = Body(...)):
+    return {"n": _ve(stockroom.clear, body.get("place"))}
+
+
+@app.post("/api/wh/items")
+def wh_item_add(body: dict = Body(...)):
+    _ve(stockroom.item_add, body)
+    return {"ok": True}
+
+
+@app.put("/api/wh/items")
+def wh_items_save(body: dict = Body(...)):
+    return {"n": _ve(stockroom.items_save, body)}
+
+
+@app.delete("/api/wh/items/{iid}")
+def wh_item_del(iid: int):
+    _ve(stockroom.item_remove, iid)
+    return {"ok": True}
+
+
+@app.get("/api/cards")
+def cards_get():
+    return stockroom.dish_list()
+
+
+@app.put("/api/cards")
+def cards_put(body: dict = Body(...)):
+    _ve(stockroom.card_save, body)
+    return {"ok": True}
+
+
+@app.post("/api/cards/glue")
+def cards_glue(body: dict = Body(...)):
+    _ve(stockroom.glue, body)
+    return {"ok": True}
+
+
+@app.post("/api/cards/unglue")
+def cards_unglue(body: dict = Body(...)):
+    stockroom.unglue(str(body.get("alias") or ""))
+    return {"ok": True}
 
 
 @app.get("/api/inv/control")
@@ -1086,7 +1179,7 @@ def inv_control(period: str = "week", frm: str = "", to: str = ""):
         sold = paloma.items_sold(a, b)
     except Exception as e:
         sold = {"connected": paloma.connected(), "points": {}, "errors": [str(e)]}
-    rep = inventory.control(a, b, sold.get("points", {}))
+    rep = inventory.control(a, b, sold.get("points", {}), stockroom.live()[0])
     rep.update({"paloma": sold.get("connected", False), "errors": sold.get("errors", [])})
     return rep
 

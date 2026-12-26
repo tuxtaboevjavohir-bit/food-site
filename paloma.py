@@ -1031,3 +1031,28 @@ def items_sold(date_from: str, date_to: str) -> dict:
         return {"connected": True, "points": out, "errors": errs}
     recent = b >= today() - timedelta(days=1)
     return _cached(f"sold:{a}:{b}", load, 120 if recent else 3600, stale=900)
+
+
+def sold_at(day: str):
+    """Когда загружены продажи этого дня (секунды), или None."""
+    hit = _cache.get(f"sold:{day}:{day}")
+    return hit[0] if hit else None
+
+
+def forget_sold() -> None:
+    for k in [k for k in list(_cache) if k.startswith("sold:")]:
+        _cache.pop(k, None)
+
+
+def catalog() -> list:
+    """Меню касс: [(точка, [{name, price, category}], ошибка)]."""
+    def one(a):
+        def load():
+            return [{"name": it.get("name"), "price": _money(it.get("price")), "category": _pick(it, "category.name", "category_name", "group.name")}
+                    for it in _pages(a["key"], "/items", {}, 15).get("rows", []) if isinstance(it, dict) and not it.get("deleted") and it.get("name")]
+        try:
+            return _point_name(a), _cached(f"catalog:{a['idx']}", load, 3600, stale=86400), None
+        except Exception as e:
+            return _point_name(a), [], f"{_point_name(a)}: {e}"
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        return list(pool.map(one, accounts()))

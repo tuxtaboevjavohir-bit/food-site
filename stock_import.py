@@ -116,7 +116,12 @@ def apply(p: dict) -> dict:
         old_cards.setdefault(inventory.norm_dish(d["dish"]), []).append(d["id"])
     day, now, ref = p["day"], _now(), inventory._ref("imp")
     cur = {(r["item_id"], r["loc"]): r["q"] or 0 for r in _run("SELECT item_id, loc, SUM(qty) AS q FROM inv_moves WHERE day <= ? GROUP BY item_id, loc", (day,), fetch="all")}
-    d0, points = date.fromisoformat(day), memory.points()     # до транзакции: внутри неё база занята
+    import stockroom
+    lim = stockroom.limits()
+    d0, points = date.fromisoformat(day), memory.points()
+    today = d0 == local_now().date()           # остатки на сегодня: продажи после загрузки спишутся сами
+    sold = stockroom._sold(day, day)[0] if today else {}
+    cards, al = stockroom._cards()
 
     def work(q):
         ids = {}
@@ -125,12 +130,20 @@ def apply(p: dict) -> dict:
                 ids[k] = have[k]
             else:
                 ids[k] = dict(q("INSERT INTO inv_items(name, unit, kind, active, created) VALUES (?, ?, 'raw', 1, ?) RETURNING id", (x["name"], x["unit"], now)).fetchone())["id"]
-            q("UPDATE inv_items SET norm = ?, supplier = ? WHERE id = ?", (x["norm"], x["supplier"], ids[k]))
+        names = {**al, **p["names"]}
+        fresh = {names.get(k, k): {"ingredients": [{"item_id": ids[i], "qty": v} for i, v in d["ing"].items()]} for k, d in p["dishes"].items()}
+        spent = stockroom._need(sold, {**cards, **fresh}, names)      # уже продано сегодня: в остатках файла это учтено
+        for k, x in p["items"].items():
+            q("UPDATE inv_items SET supplier = ? WHERE id = ?", (x["supplier"], ids[k]))
+            mn = lim.get((ids[k], inventory.WAREHOUSE), {}).get("min_qty")
+            q("DELETE FROM inv_limits WHERE item_id = ? AND loc = ?", (ids[k], inventory.WAREHOUSE))
+            if mn or x["norm"]:
+                q("INSERT INTO inv_limits(item_id, loc, min_qty, norm) VALUES (?, ?, ?, ?)", (ids[k], inventory.WAREHOUSE, mn, x["norm"]))
             for loc, target in x["stock"].items():
-                delta = target - cur.get((ids[k], loc), 0)
-                if abs(delta) > 1e-6:      # движения после даты файла не трогаем
-                    q("INSERT INTO inv_moves(day, item_id, loc, qty, kind, ref, note, created) VALUES (?, ?, ?, ?, 'import', ?, 'остатки из файла', ?)",
-                      (day, ids[k], loc, delta, ref, now))
+                delta = target - cur.get((ids[k], loc), 0) + spent.get(loc, {}).get(ids[k], 0)
+                if abs(delta) > 1e-6 or (ids[k], loc) not in cur:      # движения после даты файла не трогаем
+                    q("INSERT INTO inv_moves(day, item_id, loc, qty, kind, ref, note, fact, created) VALUES (?, ?, ?, ?, 'import', ?, 'остатки из файла', ?, ?)",
+                      (day, ids[k], loc, delta, ref, target, now))
         for k, d in p["dishes"].items():
             for did in old_cards.get(k, []):
                 q("DELETE FROM dish_cards WHERE id = ?", (did,))
@@ -144,7 +157,8 @@ def apply(p: dict) -> dict:
             for i in range(40):
                 key = f"invsale:{point}:{(d0 - timedelta(days=i)).isoformat()}"
                 q("DELETE FROM settings WHERE k = ?", (key,))
-                q("INSERT INTO settings(k, v) VALUES (?, ?)", (key, now))
+                if i or point not in sold:
+                    q("INSERT INTO settings(k, v) VALUES (?, ?)", (key, now))
         q("DELETE FROM settings WHERE k = 'inv_import_day'")
         q("INSERT INTO settings(k, v) VALUES ('inv_import_day', ?)", (day,))
     with inventory._sync_lock:

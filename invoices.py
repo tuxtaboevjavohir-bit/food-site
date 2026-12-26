@@ -102,6 +102,7 @@ def save(d: dict) -> int:
             if abs(r["total"] - total) < 1:
                 raise Duplicate("Накладная с этой датой, поставщиком и суммой уже сохранена")
 
+    import stockroom
     ref, now = inventory._ref("nakl"), _now()
     sup = next(s["name"] for s in memory.supplier_list() if s["id"] == sid)
 
@@ -117,6 +118,7 @@ def save(d: dict) -> int:
                                            (ln["name"], inventory.BASE[ln["unit"]], ln["big"], now)).fetchone())["id"]
                     ln["item_id"] = made[key]
                 q("UPDATE inv_items SET price = ? WHERE id = ?", (ln["big"], ln["item_id"]))
+                stockroom.absorb(q, ln["item_id"], loc, day, ln["base"])
                 q("INSERT INTO inv_moves(day, item_id, loc, qty, kind, ref, note, price, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                   (day, ln["item_id"], loc, ln["base"], kind, ref, f"Накладная: {sup}", ln["big"], now))
         for p, v in split.items():             # src = 'day' — сумма видна в таблице дня и прибавляется к уже введённой
@@ -142,9 +144,10 @@ def delete(iid: int):
     r = _run("SELECT * FROM invoices WHERE id = ?", (iid,), fetch="one")
     if not r:
         raise ValueError("Накладная не найдена")
+    import stockroom
 
     def work(q):
-        q("DELETE FROM inv_moves WHERE ref = ?", (r["ref"],))
+        stockroom.drop(q, [dict(x) for x in q("SELECT * FROM inv_moves WHERE ref = ?", (r["ref"],)).fetchall()])
         for p, v in json.loads(r["split"]).items():
             rows = [dict(x) for x in q("SELECT id, amount FROM purchases WHERE day = ? AND supplier_id = ? AND point = ? AND kind = 'buy' AND src = 'day' "
                                        "ORDER BY id DESC", (r["day"], r["supplier_id"], p)).fetchall()]
