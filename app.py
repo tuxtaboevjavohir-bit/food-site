@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-26.6"
+APP_VERSION = "2026-12-26.7"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -149,13 +149,6 @@ def stock_ui_js():
 @app.get("/stock_ui.css")
 def stock_ui_css():
     return FileResponse(BASE / "stock_ui.css", media_type="text/css", headers={"Cache-Control": "no-cache"})
-
-
-@app.get("/fonts/{name}")
-def fonts(name: str):
-    if name not in ("golos-latin.woff2", "golos-cyrillic.woff2", "golos-cyrillic-ext.woff2"):
-        raise HTTPException(404)
-    return FileResponse(BASE / name, media_type="font/woff2", headers={"Cache-Control": "public, max-age=2592000"})
 
 
 @app.get("/{name}.js")

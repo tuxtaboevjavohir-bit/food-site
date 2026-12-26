@@ -319,7 +319,7 @@ Object.assign(I18N.kk, {
 
   // ---------- переключение вкладок ----------
   const TABS = {stock, cards, ingr}, run = id => TABS[id]();
-  window.lightTab = id => { document.body.classList.toggle("fhl", id in TABS); if (!(id in TABS)) return;
+  window.lightTab = id => { if (!(id in TABS)) return;
     if (id === "stock" && !S.jump) S.view = "all"; if (id === "cards" && !C.jump) { C.view = "list"; C.from = ""; } S.jump = C.jump = false; run(id); };
   // уход с несохранёнными числами
   document.querySelector("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b && S.dirty) { if (!confirm(t("s_leave"))) { e.stopPropagation(); e.preventDefault(); } else S.dirty = false; } }, true);
