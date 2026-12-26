@@ -40,6 +40,19 @@ def init():
             _run("UPDATE inv_items SET pack = ? WHERE name = ? AND pack IS NULL", (pack, name))
         if _run("SELECT 1 AS x FROM inv_items LIMIT 1", fetch="one"):
             memory.set_setting("inv_packs_v1", _now())
+    if not memory.get_setting("inv_strips_v1", "") and _run("SELECT 1 AS x FROM inv_items LIMIT 1", fetch="one"):
+        # цех со слов владельца: 10 стрипсов = 3,2 кг филе. Раньше блюдо списывало и стрипсы, и филе — теперь филе спишет цех
+        ids = {i["name"].lower(): i["id"] for i in inv.items()}
+        st, fl = ids.get("стрипсы (заморозка)"), ids.get("филье")
+        if st and fl:
+            _run("UPDATE inv_items SET pack = 320 WHERE id = ? AND pack IS NULL", (st,))
+            if not any(r["item_id"] == st for r in inv.recipes()):
+                inv.recipe_save({"item_id": st, "out_qty": 3.2, "out_unit": "kg", "ingredients": [{"item_id": fl, "qty": 3.2, "unit": "kg"}]})
+            for c in inv.dishes():
+                g = {x["item_id"]: x["qty"] for x in c["ingredients"]}
+                if g.get(st) == 320 and g.get(fl) == 320:
+                    _run("UPDATE dish_cards SET ingredients = ? WHERE id = ?", (json.dumps([x for x in c["ingredients"] if x["item_id"] != fl]), c["id"]))
+        memory.set_setting("inv_strips_v1", _now())
     # старые пересчёты без факта: факт = сумма движений на тот момент
     _run("UPDATE inv_moves SET fact = (SELECT COALESCE(SUM(p.qty), 0) FROM inv_moves p WHERE p.item_id = inv_moves.item_id AND p.loc = inv_moves.loc AND p.id <= inv_moves.id) "
          "WHERE kind IN ('count', 'import') AND fact IS NULL")
@@ -280,8 +293,15 @@ def _live_for(loc: str) -> dict:
     return st
 
 
+def made_of(lines: dict) -> dict:
+    """{продукт цеха: {сырьё: сколько ушло}} по рецептам цеха, для добавленных на склад количеств."""
+    rec = {r["item_id"]: r for r in inv.recipes()}
+    return {i: {g["item_id"]: g["qty"] * x / rec[i]["out_qty"] for g in rec[i]["ingredients"]} for i, x in lines.items() if i in rec and rec[i]["out_qty"]}
+
+
 def entry(d: dict) -> int:
-    """Приход, списание или инвентаризация по одному месту."""
+    """Приход, списание или инвентаризация по одному месту.
+    Приход на склад того, что делает цех (есть рецепт), сразу списывает сырьё. bought=True — это купили готовым."""
     kind, loc, its = KINDS.get(d.get("kind")), d.get("place"), {i["id"]: i for i in inv.items()}
     if not kind or loc not in inv.locations():
         raise ValueError("Выберите место")
@@ -298,6 +318,7 @@ def entry(d: dict) -> int:
     if not lines:
         raise ValueError("Впишите количество хотя бы в одной строке")
     ref, now = inv._ref({"in": "in", "writeoff": "wo", "count": "cnt"}[kind]), _now()
+    refs = [ref]
     if kind == "count":
         day, rows = _day(None), _count_rows(loc, lines, _live_for(loc))
 
@@ -305,15 +326,22 @@ def entry(d: dict) -> int:
             _ins(q, [(iid, loc, delta, None, None, fact) for iid, delta, fact in rows], day, "count", ref, note, now)
     else:
         day = _day(d.get("day"))
+        made = made_of(lines) if kind == "in" and loc == inv.WAREHOUSE and not d.get("bought") else {}
         k = "ship_in" if kind == "in" and loc != inv.WAREHOUSE else kind      # приход сразу на точку = отгрузка точке (для контроля)
 
         def work(q):
             pay = {iid: p for iid, p in prices.items() if p} if kind == "in" else {}
             for iid, p in pay.items():
                 q("UPDATE inv_items SET price = ? WHERE id = ?", (p, iid))
-            _ins(q, [(iid, loc, x if kind == "in" else -x, None, pay.get(iid), None) for iid, x in lines.items()], day, k, ref, note, now)
+            plain = [(iid, loc, x if kind == "in" else -x, None, pay.get(iid), None) for iid, x in lines.items() if iid not in made]
+            if plain:
+                _ins(q, plain, day, k, ref, note, now)
+            for n, (iid, raw) in enumerate(made.items()):      # у каждого продукта цеха свой ref: удаляется вместе со своим сырьём
+                _ins(q, [(iid, loc, lines[iid], "prod_in", None, None)] + [(g, loc, -x, "prod_out", None, None) for g, x in raw.items()], day, "", f"prod-{ref}-{n}", note, now)
+        refs += [f"prod-{ref}-{n}" for n in range(len(made))]
+        d["made"] = made
     _tx(work)
-    d["ref"] = ref            # по нему запись можно отменить целиком
+    d["refs"] = refs          # по ним запись можно отменить целиком
     return len(lines)
 
 
@@ -336,7 +364,7 @@ def transfer(d: dict) -> int:
     def work(q):
         _ins(q, [r for iid, x in lines.items() for r in ((iid, inv.WAREHOUSE, -x, "ship_out", None, None), (iid, to, x, "ship_in", None, None))], day, "", ref, note, now)
     _tx(work)
-    d["ref"] = ref            # по нему запись можно отменить целиком
+    d["refs"] = [ref]
     return len(lines)
 
 

@@ -19,13 +19,13 @@ import supply
 from memory import _run, local_now
 
 _busy = threading.Lock()
-KINDS = {"count": "Остаток", "ship": "Отгрузка", "receipt": "Приход", "writeoff": "Списание"}
+KINDS = {"made": "Цех сделал", "recipe": "Рецепт цеха", "count": "Остаток", "ship": "Отгрузка", "receipt": "Приход", "writeoff": "Списание"}
 UN = {"g": "kg", "ml": "l", "pcs": "pcs"}
 YES, NO = r"(да|ещ[её] раз|иә|ия|yes)", r"(отмена|отменить|отмени|болдырма\w*)"
 
 PROMPT = """Ты записываешь движения продуктов кафе по сообщениям владельца (русский, казахский, с ошибками и сокращениями) и по фото накладных.
 Верни ТОЛЬКО JSON:
-{"ops": [{"type": "count|ship|receipt|writeoff|null", "place": "точное название места из списка или null",
+{"ops": [{"type": "count|ship|receipt|writeoff|made|recipe|null", "place": "точное название места из списка или null",
   "lines": [{"id": id продукта из списка, "raw": "как написано", "qty": число, "unit": "kg|g|l|ml|pcs|pack"}],
   "unclear": [{"raw": "строка как написана", "why": "коротко, что непонятно"}]}],
  "answers": [номера незаконченных сообщений, на которые это сообщение отвечает], "chat": true если это просто разговор без товаров}
@@ -34,6 +34,8 @@ PROMPT = """Ты записываешь движения продуктов ка
 - count — сколько ОСТАЛОСЬ на точке (остаток, осталось, қалды, қалдық). Это факт на сейчас.
 - ship — владелец отправил товар СО СКЛАДА на точку (отгрузил, отправил, на 28а …). place — точка, куда.
 - receipt — товар принесла фирма или поставщик (пришло, принесли, накладная, фото накладной). place — куда принесли; «на склад» — это место «%WH%».
+- made — цех сам сделал продукт (сделали, приготовили, цех, жасадық): стрипсы, соусы, кляр, тесто. place всегда «%WH%». Сырьё не пиши, оно спишется по рецепту. «добавь на склад 10 шт стрипсы» без слов о поставщике для продукта с made:true — тоже made.
+- recipe — владелец объясняет, из чего делают продукт («кляр 10 кг = мука 7 кг», «на 20 кг чесночного идёт майонез 10 кг и чеснок 1 кг»). В lines первым идёт готовый продукт и сколько его получается, дальше сырьё. place «%WH%». Один рецепт — одна op.
 - writeoff — выбросили, испортилось, списать.
 Если по сообщению нельзя понять тип или место — поставь null, но строки всё равно разбери. Не угадывай тип: остаток и отгрузка меняют склад по-разному.
 Сообщение вида «28а крылья 20 кг», где названа точка и товар, но нет слов об остатке или приходе, — это ship. Длинный список остатков точки без слов о типе — null.
@@ -45,6 +47,7 @@ PROMPT = """Ты записываешь движения продуктов ка
 - Если размер бутылки не указан, а в списке их несколько — unclear.
 - unit должен подходить продукту: вес — kg или g, объём — l или ml, штуки — pcs. Число без единицы считай в единице продукта из списка (kg, l, pcs).
 - Упаковки. У части продуктов указано pack — сколько в одной упаковке. Для них пиши unit "pack" и число упаковок, а пересчитает программа:
+  · продукт цеха в «шт» («стрипсы 10 шт») — это pack;
   · продукт на вес или объём записан в «шт», «пачка», «уп», «мешок», «ведро», «канистра» («мука 2 шт», «масло 7 шт») — это pack;
   · штучный продукт с pack в накладной поставщика обычно записан пачками («Сосиски 10 шт по 1300» — 10 пачек) — это pack; если число и цена явно за одну штуку — pcs;
   · в сообщениях про остаток и отгрузку штучный продукт в «шт» или без единицы — это pcs, а pack только при слове «пачка», «уп», «коробка».
@@ -75,12 +78,13 @@ def _pending() -> list:
 
 
 def _parse(text: str, images: list, wait: list) -> dict:
+    made = {r["item_id"] for r in inv.recipes()}
     if agents.demo_mode():
         raise ValueError("ИИ на сайте не подключён: проверьте ключ ANTHROPIC_API_KEY")
     its = inv.items()
     content = [{"type": "document" if m == "application/pdf" else "image", "source": {"type": "base64", "media_type": m, "data": base64.b64encode(d).decode()}} for d, m in images]
     ask = "Места: " + json.dumps(inv.locations(), ensure_ascii=False) + "\nПродукты: " + \
-          json.dumps([{"id": i["id"], "name": i["name"], "unit": UN[i["unit"]], **({"pack": supply._q(i["pack"], i["unit"])} if i["pack"] else {})} for i in its], ensure_ascii=False)
+          json.dumps([{"id": i["id"], "name": i["name"], "unit": UN[i["unit"]], **({"pack": supply._q(i["pack"], i["unit"])} if i["pack"] else {}), **({"made": True} if i["id"] in made else {})} for i in its], ensure_ascii=False)
     base = {i["id"]: i["unit"] for i in its}
     if wait:
         for w in wait:
@@ -105,6 +109,8 @@ def _check(r: dict) -> list:
             continue
         kind = op.get("type") if op.get("type") in KINDS else None
         place = op.get("place") if op.get("place") in places else None
+        if kind in ("made", "recipe"):
+            place = inv.WAREHOUSE
         if kind == "ship" and place == inv.WAREHOUSE:
             place = None
         bad = [{"raw": str(u.get("raw") or "")[:80], "why": str(u.get("why") or "")[:120]} for u in op.get("unclear") or [] if isinstance(u, dict)]
@@ -152,10 +158,21 @@ def _signed(v, u):
 
 def _pk(x: dict, it: dict) -> str:
     """«10 уп × 18 шт = » — чтобы было видно, как посчитали."""
-    return f"{x['packs']:g} уп × {_f(it['pack'], it['unit'])} = ".replace(".", ",") if x.get("packs") and it["pack"] else ""
+    return f"{x['packs']:g} × {_f(it['pack'], it['unit'])} = ".replace(".", ",") if x.get("packs") and it["pack"] else ""
 
 
-def _apply(ops: list) -> tuple:
+def _recipe(op: dict, its: dict) -> str:
+    out, raw = op["lines"][0], op["lines"][1:]
+    it = its[out["id"]]
+    if op["unclear"] or not raw or not out["qty"]:       # неполный рецепт списывал бы сырьё неверно
+        return "⚠️ *Рецепт цеха*: не записан. Напишите так: «кляр 10 кг = мука 7 кг, крахмал 1 кг»." + "".join(f"\n❓ {u['raw']}: {u['why']}" for u in op["unclear"])
+    unit = lambda i: its[i]["unit"]  # noqa: E731
+    inv.recipe_save({"item_id": out["id"], "out_qty": out["qty"], "out_unit": unit(out["id"]), "ingredients": [{"item_id": x["id"], "qty": x["qty"], "unit": unit(x["id"])} for x in raw]})
+    return f"✅ *Рецепт цеха · {it['name']}*\n{_f(out['qty'], it['unit'])} = " + ", ".join(f"{its[x['id']]['name']} {_f(x['qty'], unit(x['id']))}" for x in raw) + \
+           "\nТеперь при добавлении на склад это сырьё спишется само."
+
+
+def _apply(ops: list, bought: bool = False) -> tuple:
     """Провести записи. Возвращает (ответ, refs, есть ли записанное)."""
     its, refs, txt, fails = {i["id"]: i for i in inv.items()}, [], [], 0
     base = {"g": "g", "ml": "ml", "pcs": "pcs"}
@@ -164,16 +181,24 @@ def _apply(ops: list) -> tuple:
         if not op["lines"]:
             txt.append(f"⚠️ *{KINDS[op['type']]} · {op['place']}*: не записано." + bad)
             continue
+        if op["type"] == "recipe":
+            txt.append(_recipe(op, its))
+            continue
+        known = stockroom.made_of({x["id"]: x["qty"] for x in op["lines"]})
+        if op["type"] == "made" and any(x["id"] not in known for x in op["lines"]):
+            no = [its[x["id"]]["name"] for x in op["lines"] if x["id"] not in known]
+            txt.append(f"⚠️ *Цех сделал*: не записано. Нет рецепта: {', '.join(no)}. Напишите, из чего делаете, например: «{no[0]} 10 кг = мука 7 кг», и отправьте ещё раз.")
+            continue
         lines = [{"id": x["id"], "qty": x["qty"], "unit": base[its[x["id"]]["unit"]]} for x in op["lines"]]
         was = stockroom.live()[0]
-        d = {"lines": lines, "note": "из сообщения", "day": "", "to": op["place"], "place": op["place"], "kind": op["type"]}
+        d = {"lines": lines, "note": "из сообщения", "day": "", "to": op["place"], "place": op["place"], "kind": "receipt" if op["type"] == "made" else op["type"], "bought": bought and op["type"] != "made"}
         try:
             stockroom.transfer(d) if op["type"] == "ship" else stockroom.entry(d)
         except ValueError as e:
             fails += 1
             txt.append(f"⚠️ *{KINDS[op['type']]} · {op['place']}*: не записано. {e}")
             continue
-        refs.append(d["ref"])
+        refs += d["refs"]
         rows = []
         for x in op["lines"]:
             it, q = its[x["id"]], x["qty"]
@@ -186,7 +211,10 @@ def _apply(ops: list) -> tuple:
                 left = was.get(it["id"], {}).get(inv.WAREHOUSE, 0) - q
                 row += f" (на складе осталось {_signed(left, u)}{' ⚠️' if left < 0 else ''})"
             else:
-                row += f" (стало {_signed(here + (q if op['type'] == 'receipt' else -q), u)})"
+                row += f" (стало {_signed(here + (q if op['type'] in ('receipt', 'made') else -q), u)})"
+            for g, n in (d.get("made") or {}).get(it["id"], {}).items():
+                left = was.get(g, {}).get(inv.WAREHOUSE, 0) - n
+                row += f"\n   ↳ списано {its[g]['name'] if g in its else '?'}: {_f(n, its[g]['unit'] if g in its else 'g')} (осталось {_signed(left, its[g]['unit'] if g in its else 'g')}{' ⚠️' if left < 0 else ''})"
             rows.append(row)
         head = f"{inv.WAREHOUSE} → {op['place']}" if op["type"] == "ship" else op["place"]
         txt.append(f"✅ *{KINDS[op['type']]} · {head}*\n" + "\n".join(rows) + ("\nНе записал:" + bad if bad else ""))
@@ -253,13 +281,13 @@ def _work(mid, text, images, h):
             _set(wait[n]["id"], status="merged")
     if any(not o["type"] or not o["place"] for o in ops):
         return "ask", _question(ops), ops, []
-    if any(o["type"] != "count" for o in ops):         # второй раз тот же остаток безвреден, а та же отгрузка удвоится
+    if any(o["type"] not in ("count", "recipe") for o in ops):         # второй раз тот же остаток безвреден, а та же отгрузка удвоится
         old = _run("SELECT at FROM talk WHERE hash = ? AND status = 'done' AND id <> ? AND at >= ? ORDER BY at DESC LIMIT 1",
                    (h, mid, (local_now() - timedelta(hours=20)).isoformat()), fetch="one")
         if old:
             return "dup", f"❓ Точно такое же сообщение я уже записал в {old['at'][11:16]}. Если это ещё одна поставка, напишите «ещё раз».", ops, []
-    reply, refs = _apply(ops)
-    return "done" if refs else "error", reply, ops, refs
+    reply, refs = _apply(ops, bool(images))
+    return "done" if refs else "info" if all(o["type"] == "recipe" for o in ops) else "error", reply, ops, refs
 
 
 # ---------- группа WhatsApp ----------
