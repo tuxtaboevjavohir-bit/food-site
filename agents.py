@@ -294,6 +294,11 @@ def recognize_invoice(images: list[tuple[bytes, str]], items: list[dict], suppli
         lines.append({"name": str(ln["name"]).strip()[:80], "qty": _pos(ln.get("qty")), "price": _pos(ln.get("price")), "sum": _pos(ln.get("sum")),
                       "unit": ln.get("unit") if ln.get("unit") in ("kg", "l", "pcs") else "pcs",
                       "item_id": ln.get("item_id") if ln.get("item_id") in ids else None, "unsure": bool(ln.get("unsure"))})
+    pack = {i["id"]: i["pack"] / 1000 for i in items if i.get("pack") and i["unit"] != "pcs"}
+    for ln in lines:                    # «мука 2 шт» при учёте в кг: переводим по весу упаковки, сумма строки та же
+        k = pack.get(ln["item_id"])
+        if k and ln["unit"] == "pcs" and ln["qty"]:
+            ln.update(qty=round(ln["qty"] * k, 3), price=ln["price"] / k if ln["price"] else None, unit=units[next(i["unit"] for i in items if i["id"] == ln["item_id"])])
     if not lines:
         raise ValueError("На фото не нашлось строк накладной. Снимите ближе и при хорошем свете")
     day = str(r.get("day") or "")

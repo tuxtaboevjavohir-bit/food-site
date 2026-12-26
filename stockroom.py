@@ -20,6 +20,7 @@ KINDS = {"receipt": "in", "writeoff": "writeoff", "count": "count"}
 def init():
     add = "ADD COLUMN IF NOT EXISTS" if memory.USE_PG else "ADD COLUMN"
     for sql in (f"ALTER TABLE inv_moves {add} fact REAL",
+                f"ALTER TABLE inv_items {add} pack REAL",        # сколько в одной упаковке, в базовых единицах
                 f"ALTER TABLE inv_items {add} buy TEXT NOT NULL DEFAULT 'norm'",       # закуп: 'norm' — до нормы, 'sales' — сколько ушло вчера
                 f"ALTER TABLE inv_items {add} wa INTEGER NOT NULL DEFAULT 1"):         # попадает ли в список для WhatsApp
         try:
@@ -33,6 +34,12 @@ def init():
             _run("DELETE FROM inv_limits WHERE item_id = ? AND loc = ?", (r["id"], inv.WAREHOUSE))
             _run("INSERT INTO inv_limits(item_id, loc, norm) VALUES (?, ?, ?)", (r["id"], inv.WAREHOUSE, r["norm"]))
         memory.set_setting("inv_limits_v1", _now())
+    if not memory.get_setting("inv_packs_v1", ""):       # упаковки со слов владельца, дальше меняются в «Ингредиентах»
+        for name, pack in (("Картофель фри (заморозка)", 2500), ("кетчуп", 5000), ("горчица", 700), ("дрож", 1000), ("майонез", 9700), ("Масло фритюрное", 10000),
+                           ("мука", 25000), ("Наггетсы (заморозка)", 1500), ("острый перчик", 20000), ("сырный соус штучный", 125), ("ломтик сыр", 90), ("Сосиска", 18), ("Твистер", 12)):
+            _run("UPDATE inv_items SET pack = ? WHERE name = ? AND pack IS NULL", (pack, name))
+        if _run("SELECT 1 AS x FROM inv_items LIMIT 1", fetch="one"):
+            memory.set_setting("inv_packs_v1", _now())
     # старые пересчёты без факта: факт = сумма движений на тот момент
     _run("UPDATE inv_moves SET fact = (SELECT COALESCE(SUM(p.qty), 0) FROM inv_moves p WHERE p.item_id = inv_moves.item_id AND p.loc = inv_moves.loc AND p.id <= inv_moves.id) "
          "WHERE kind IN ('count', 'import') AND fact IS NULL")
@@ -168,7 +175,7 @@ def overview(a: str, b: str, fresh: bool = False) -> dict:
         for g in d["ingredients"]:
             in_cards[g["item_id"]] = in_cards.get(g["item_id"], 0) + 1
     items = [{"id": i["id"], "name": i["name"], "unit": i["unit"], "kind": i["kind"], "supplier": i["supplier"] or "", "buy": i["buy"] or "norm",
-              "wa": bool(i["wa"]), "cards": in_cards.get(i["id"], 0), "price": i["price"]} for i in inv.items()]
+              "wa": bool(i["wa"]), "cards": in_cards.get(i["id"], 0), "price": i["price"], "pack": i["pack"]} for i in inv.items()]
     items.sort(key=lambda x: x["name"].lower())
     places = inv.locations()
     for loc in places:
@@ -458,6 +465,8 @@ def items_save(d: dict) -> int:
             up["buy"] = "sales" if r["buy"] == "sales" else "norm"
         if "wa" in r:
             up["wa"] = 1 if r["wa"] else 0
+        if "pack" in r:
+            up["pack"] = _base(r["pack"], r.get("pack_unit"), it, zero=True) or None
         old = lim.get((it["id"], loc)) or {}
         new = [_base(r.get(k), r.get(k + "_unit"), it, zero=True) or None if k in r else old.get(c) for k, c in (("min", "min_qty"), ("norm", "norm"))]
         if "start" in r:

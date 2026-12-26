@@ -76,3 +76,5 @@
 }
 main:has(>#ingr.on){max-width:1440px}
 .fh .erow .qu .in:not(select){width:96px}
+.fh .stack td.nm .in{width:172px}.fh .stack td>select{max-width:122px}.fh .stack .qu .in:not(select){width:66px}
+@media(max-width:820px){.fh .stack td.nm .in{width:100%}.fh .stack td>select{max-width:56vw}.fh .stack .qu .in:not(select){width:92px}}

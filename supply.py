@@ -40,14 +40,14 @@ class Unsure(RuntimeError):
     """Ответа нет: сообщение могло уйти, повторять нельзя."""
 
 
-def api(method: str, body: dict | None = None, wait: int = 40):
+def api(method: str, body: dict | None = None, wait: int = 40, tail: str = "", verb: str = ""):
     """Запрос к Green API. Адрес содержит токен, поэтому текст ошибки httpx наружу не отдаём."""
     host = os.getenv("GREEN_API_URL", "").strip().rstrip("/") or "https://api.green-api.com"
     if not connected():
         raise RuntimeError("Green API не подключён")
-    url = f"{host}/waInstance{os.environ['GREEN_API_ID'].strip()}/{method}/{os.environ['GREEN_API_TOKEN'].strip()}"
+    url = f"{host}/waInstance{os.environ['GREEN_API_ID'].strip()}/{method}/{os.environ['GREEN_API_TOKEN'].strip()}{tail}"
     try:
-        r = httpx.get(url, timeout=wait) if body is None else httpx.post(url, json=body, timeout=wait)
+        r = httpx.delete(url, timeout=wait) if verb == "DELETE" else httpx.get(url, timeout=wait) if body is None else httpx.post(url, json=body, timeout=wait)
     except httpx.ConnectError:
         raise RuntimeError("Green API недоступен") from None
     except httpx.HTTPError:
