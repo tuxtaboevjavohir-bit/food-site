@@ -40,13 +40,14 @@ class Unsure(RuntimeError):
     """Ответа нет: сообщение могло уйти, повторять нельзя."""
 
 
-def _send(chat: str, text: str):
+def api(method: str, body: dict | None = None, wait: int = 40):
+    """Запрос к Green API. Адрес содержит токен, поэтому текст ошибки httpx наружу не отдаём."""
     host = os.getenv("GREEN_API_URL", "").strip().rstrip("/") or "https://api.green-api.com"
     if not connected():
         raise RuntimeError("Green API не подключён")
-    try:        # адрес содержит токен, поэтому текст ошибки httpx наружу не отдаём
-        r = httpx.post(f"{host}/waInstance{os.environ['GREEN_API_ID'].strip()}/sendMessage/{os.environ['GREEN_API_TOKEN'].strip()}",
-                       json={"chatId": chat, "message": text}, timeout=40)
+    url = f"{host}/waInstance{os.environ['GREEN_API_ID'].strip()}/{method}/{os.environ['GREEN_API_TOKEN'].strip()}"
+    try:
+        r = httpx.get(url, timeout=wait) if body is None else httpx.post(url, json=body, timeout=wait)
     except httpx.ConnectError:
         raise RuntimeError("Green API недоступен") from None
     except httpx.HTTPError:
@@ -55,6 +56,11 @@ def _send(chat: str, text: str):
         raise RuntimeError("Green API не принял ключи: проверьте GREEN_API_ID и GREEN_API_TOKEN")
     if r.status_code >= 400:
         raise RuntimeError(f"Green API вернул ошибку {r.status_code}")
+    return r
+
+
+def _send(chat: str, text: str):
+    api("sendMessage", {"chatId": chat, "message": text})
 
 
 def _q(v: float, unit: str) -> str:

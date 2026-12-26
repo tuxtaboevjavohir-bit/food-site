@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-26.8"
+APP_VERSION = "2026-12-26.9"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -63,6 +63,9 @@ stockroom.init()
 import supply  # noqa: E402
 supply.init()
 supply.start()
+import talk  # noqa: E402
+talk.init()
+talk.start()
 import customers  # noqa: E402
 customers.init()
 try:
@@ -1077,6 +1080,43 @@ def wh_items_save(body: dict = Body(...)):
 @app.delete("/api/wh/items/{iid}")
 def wh_item_del(iid: int):
     _ve(stockroom.item_remove, iid)
+    return {"ok": True}
+
+
+@app.get("/api/talk")
+def talk_get():
+    return talk.state()
+
+
+@app.post("/api/talk")
+def talk_post(text: str = Form(""), files: list[UploadFile] = File([])):
+    images = []
+    for f in files[:5]:
+        data = f.file.read(20 * 1024 * 1024 + 1)
+        k = talk.kind_of(data)
+        if not k:
+            raise HTTPException(400, "Нужно фото (JPG, PNG) или PDF")
+        if len(data) > (20 if k == "application/pdf" else 5) * 1024 * 1024:
+            raise HTTPException(400, "Файл слишком большой")
+        images.append((data, k))
+    if not images and not text.strip():
+        raise HTTPException(400, "Напишите сообщение или приложите фото")
+    return {"reply": talk.handle(talk.new_id(), "web", text, images)}
+
+
+@app.post("/api/talk/undo")
+def talk_undo(body: dict = Body(...)):
+    return {"reply": _ve(talk.undo, str(body.get("id") or "-"))}
+
+
+@app.get("/api/talk/groups")
+def talk_groups():
+    return {"groups": _ve(talk.groups)}
+
+
+@app.post("/api/talk/group")
+def talk_group(body: dict = Body(...)):
+    _ve(talk.set_group, str(body.get("chat") or ""))
     return {"ok": True}
 
 

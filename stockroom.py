@@ -306,6 +306,7 @@ def entry(d: dict) -> int:
                 q("UPDATE inv_items SET price = ? WHERE id = ?", (p, iid))
             _ins(q, [(iid, loc, x if kind == "in" else -x, None, pay.get(iid), None) for iid, x in lines.items()], day, k, ref, note, now)
     _tx(work)
+    d["ref"] = ref            # по нему запись можно отменить целиком
     return len(lines)
 
 
@@ -328,6 +329,7 @@ def transfer(d: dict) -> int:
     def work(q):
         _ins(q, [r for iid, x in lines.items() for r in ((iid, inv.WAREHOUSE, -x, "ship_out", None, None), (iid, to, x, "ship_in", None, None))], day, "", ref, note, now)
     _tx(work)
+    d["ref"] = ref            # по нему запись можно отменить целиком
     return len(lines)
 
 
@@ -392,6 +394,13 @@ def move_delete(mid: int):
             rows = [r]
         drop(q, [dict(x) for x in rows])
     _tx(work)
+
+
+def undo(refs: list) -> int:
+    """Отменить записи целиком по их ref."""
+    rows = [r for ref in refs for r in _run("SELECT * FROM inv_moves WHERE ref = ?", (ref,), fetch="all")]
+    _tx(lambda q: drop(q, rows))
+    return len(rows)
 
 
 # ---------- ингредиенты ----------
