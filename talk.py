@@ -252,6 +252,11 @@ def set_group(chat: str):
         raise ValueError("Id группы выглядит так: 120363…@g.us")
     if chat and _run("SELECT name FROM inv_suppliers WHERE chat = ?", (chat,), fetch="one"):
         raise ValueError("Это группа поставщика. Для склада нужна отдельная группа")
+    if chat:                  # заодно проверка связи; на бесплатном тарифе Green API это ещё и занимает группе одно из трёх мест
+        try:
+            supply._send(chat, "✅ Склад Food house подключён к этой группе.\n\nПишите так:\n• 28а остаток: курица 5 кг, лаваш 40\n• на 13 отправил крылья 20 кг\n• фото накладной с подписью «пришло на 28а»\n\nОшибка? Напишите «отмена».")
+        except RuntimeError as e:
+            raise ValueError(str(e)) from None
     memory.set_setting("talk_since", str(int(time.time())))      # старую переписку не трогаем
     memory.set_setting("talk_group", chat)
 
