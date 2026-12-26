@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-26.7"
+APP_VERSION = "2026-12-26.8"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -60,6 +60,9 @@ import invoices  # noqa: E402
 invoices.init()
 import stockroom  # noqa: E402
 stockroom.init()
+import supply  # noqa: E402
+supply.init()
+supply.start()
 import customers  # noqa: E402
 customers.init()
 try:
@@ -1074,6 +1077,35 @@ def wh_items_save(body: dict = Body(...)):
 @app.delete("/api/wh/items/{iid}")
 def wh_item_del(iid: int):
     _ve(stockroom.item_remove, iid)
+    return {"ok": True}
+
+
+@app.get("/api/supply")
+def supply_get():
+    return supply.state()
+
+
+@app.put("/api/supply/supplier")
+def supply_put(body: dict = Body(...)):
+    _ve(supply.save, body)
+    return {"ok": True}
+
+
+@app.post("/api/supply/remove")
+def supply_remove(body: dict = Body(...)):
+    _ve(supply.remove, str(body.get("name") or ""))
+    return {"ok": True}
+
+
+@app.post("/api/supply/auto")
+def supply_auto(body: dict = Body(...)):
+    _ve(supply.set_auto, bool(body.get("on")))
+    return {"ok": True}
+
+
+@app.post("/api/supply/send")
+def supply_send(body: dict = Body(...)):
+    _ve(supply.send, str(body.get("name") or ""), True)
     return {"ok": True}
 
 

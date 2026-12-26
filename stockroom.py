@@ -201,12 +201,8 @@ def overview(a: str, b: str, fresh: bool = False) -> dict:
 
 
 def suppliers() -> list:
-    names = [s["name"] for s in memory.supplier_list(active_only=True)]
-    low = {n.lower() for n in names}
-    for r in _run("SELECT DISTINCT supplier FROM inv_items WHERE active = 1 AND supplier IS NOT NULL AND supplier <> ''", fetch="all"):
-        if r["supplier"].lower() not in low:
-            names.append(r["supplier"])
-            low.add(r["supplier"].lower())
+    names = {r["name"] for r in _run("SELECT name FROM inv_suppliers", fetch="all")}
+    names |= {i["supplier"] for i in inv.items() if i["supplier"]}
     return sorted(names, key=str.lower)
 
 
@@ -488,17 +484,21 @@ def item_remove(iid: int):
     inv.item_delete(iid)
 
 
-def buy_list() -> dict:
+def buy_list(strict: bool = False) -> dict:
     """Что закупить на склад и что довезти точкам. Только продукты с отметкой «в WhatsApp»."""
     y = (local_now().date() - timedelta(days=1)).isoformat()
     cards, al = _cards()
     st, _ = live()
-    ys = _need(_sold(y, y)[0], cards, al) if paloma.connected() else {}
+    sold, errs = _sold(y, y) if paloma.connected() else ({}, [])
+    if strict and errs:        # неполный заказ поставщику хуже, чем поздний
+        raise ValueError("Касса сейчас не отвечает, заказ не посчитать")
+    ys = _need(sold, cards, al)
     lim, buy, carry = limits(), [], {p: [] for p in memory.points()}
 
     def lack(iid, loc):
         n = (lim.get((iid, loc)) or {}).get("norm")
-        return max(0.0, n - max(0.0, st.get(iid, {}).get(loc, 0))) if n else 0.0
+        q = st.get(iid, {}).get(loc)          # учёта ещё не было — сколько не хватает, неизвестно
+        return max(0.0, n - max(0.0, q)) if n and q is not None else 0.0
     for i in sorted(inv.items(), key=lambda x: x["name"].lower()):
         if not i["wa"]:
             continue

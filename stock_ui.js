@@ -26,6 +26,11 @@ Object.assign(I18N.ru, {
   c_cat: "Категория", c_pts: "Точки", c_30: "Продано за 30 дней", c_card: "Техкарта", c_ingr: "{n} ингр.", c_none: "нет", c_edit: "Изменить", c_fillb: "Заполнить", c_nothing: "Ничего не найдено.", c_nopal: "Касса Paloma не подключена: видны только блюда с техкартами.",
   c_norm: "Норма на одну порцию. При каждой продаже эти количества списываются с точки.", c_back: "← Все техкарты", c_comp: "Состав на 1 порцию", c_save: "Сохранить техкарту", c_more: "Больше строк", c_hint: "Чтобы убрать ингредиент, выберите «—». Если очистить все строки, техкарта удалится.", c_now: "Сейчас в техкарте", c_nowno: "Техкарты пока нет.", c_ch: "изменено", c_menu: "В меню точек", c_menuno: "В меню касс этого блюда нет.", c_delq: "Все строки пустые. Удалить техкарту?", c_saved: "Техкарта сохранена",
   n_sub: "На кассах одно блюдо записано по-разному. Склейте названия, и техкарта с продажами станут общими.", n_h: "Склеить вручную", n_a: "Первое", n_b: "Второе", n_m: "Основное название", n_go: "Склеить", n_sim: "Похожие названия", n_simno: "Похожих названий не нашлось.", n_done: "Уже склеено", n_var: "Варианты", n_un: "отделить", n_unq: "Отделить «{n}»? Блюдо снова станет отдельным.", n_none: "Пока ничего не склеено.", n_ok: "Склеено",
+  o_sub: "Каждому поставщику в его WhatsApp-группу раз в день уходит список закупа: чего не хватает до нормы склада.", o_auto: "Автоотправка", o_on: "включена", o_off: "выключена", o_ton: "Включить", o_toff: "Выключить",
+  o_onq: "Включить автоотправку? Сначала выключите её на втором сайте (foodhousekz), иначе поставщики получат заказ дважды. Первые заказы уйдут в назначенное время, если оно сегодня ещё не прошло.",
+  o_onh: "Заказы уходят сами в указанное время.", o_offh: "Сейчас заказы сами не уходят. Включайте только после того, как выключите отправку на втором сайте, иначе поставщики получат заказ дважды.",
+  o_nokey: "WhatsApp ещё не подключён. Впишите ключи Green API в Render: Environment → GREEN_API_ID и GREEN_API_TOKEN. Без них список можно скопировать или отправить самому.",
+  o_add: "Добавить поставщика", o_chat: "WhatsApp-группа (id чата)", o_time: "Время", o_items: "Ингредиентов", o_save: "Сохранить", o_del: "удалить", o_delq: "Удалить поставщика «{n}»?", o_last: "отправлено", o_list: "Заказ на сегодня", o_listh: "Так он уйдёт в группу поставщика.", o_send: "Отправить в группу", o_sendq: "Отправить заказ в группу «{n}» сейчас?", o_again: "Сегодня заказ «{n}» уже отмечен как отправленный. Отправить ещё раз?", o_copy: "Скопировать", o_copied: "Скопировано", o_empty: "Всё в норме, заказывать нечего.", o_rest: "Без поставщика", o_resth: "Выберите поставщика в «Ингредиентах», и эти позиции попадут в его заказ.", o_sent: "Отправлено",
   s_silent: "Касса не ответила ({p}): сегодняшние продажи там пока не вычтены.", s_err: "Касса ответила с ошибкой, продажи могут быть неполными: ",
 });
 Object.assign(I18N.kk, {
@@ -55,6 +60,11 @@ Object.assign(I18N.kk, {
   c_cat: "Санат", c_pts: "Нүктелер", c_30: "30 күнде сатылды", c_card: "Техкарта", c_ingr: "{n} ингр.", c_none: "жоқ", c_edit: "Өзгерту", c_fillb: "Толтыру", c_nothing: "Ештеңе табылмады.", c_nopal: "Paloma кассасы қосылмаған: тек техкартасы бар тағамдар көрінеді.",
   c_norm: "Бір порцияның нормасы. Әр сатылымда осы мөлшер нүктеден шегеріледі.", c_back: "← Барлық техкарталар", c_comp: "1 порция құрамы", c_save: "Техкартаны сақтау", c_more: "Жол қосу", c_hint: "Ингредиентті алып тастау үшін «—» таңдаңыз. Барлық жолды тазаласаңыз, техкарта өшіріледі.", c_now: "Қазір техкартада", c_nowno: "Әзірге техкарта жоқ.", c_ch: "өзгертілді", c_menu: "Нүктелер мәзірінде", c_menuno: "Касса мәзірінде бұл тағам жоқ.", c_delq: "Барлық жол бос. Техкартаны өшіру керек пе?", c_saved: "Техкарта сақталды",
   n_sub: "Кассаларда бір тағам әртүрлі жазылған. Атауларды біріктіріңіз, техкарта мен сатылым ортақ болады.", n_h: "Қолмен біріктіру", n_a: "Бірінші", n_b: "Екінші", n_m: "Негізгі атау", n_go: "Біріктіру", n_sim: "Ұқсас атаулар", n_simno: "Ұқсас атау табылмады.", n_done: "Біріктірілген", n_var: "Нұсқалар", n_un: "бөлу", n_unq: "«{n}» бөлінсін бе? Тағам қайта жеке болады.", n_none: "Әзірге ештеңе біріктірілмеген.", n_ok: "Біріктірілді",
+  o_sub: "Әр жеткізушінің WhatsApp тобына күніне бір рет сатып алу тізімі барады: қойма нормасына дейін не жетпейді.", o_auto: "Автожіберу", o_on: "қосулы", o_off: "өшірулі", o_ton: "Қосу", o_toff: "Өшіру",
+  o_onq: "Автожіберуді қосу керек пе? Алдымен екінші сайтта (foodhousekz) өшіріңіз, әйтпесе жеткізушілер тапсырысты екі рет алады. Алғашқы тапсырыстар белгіленген уақытта кетеді, егер ол бүгін өтпеген болса.",
+  o_onh: "Тапсырыстар көрсетілген уақытта өзі кетеді.", o_offh: "Қазір тапсырыстар өзі кетпейді. Екінші сайтта жіберуді өшіргеннен кейін ғана қосыңыз, әйтпесе жеткізушілер тапсырысты екі рет алады.",
+  o_nokey: "WhatsApp әлі қосылмаған. Render-де Green API кілттерін жазыңыз: Environment → GREEN_API_ID және GREEN_API_TOKEN. Оларсыз тізімді көшіріп немесе өзіңіз жібере аласыз.",
+  o_add: "Жеткізуші қосу", o_chat: "WhatsApp тобы (чат id)", o_time: "Уақыты", o_items: "Ингредиент", o_save: "Сақтау", o_del: "өшіру", o_delq: "«{n}» жеткізушісін өшіру керек пе?", o_last: "жіберілді", o_list: "Бүгінгі тапсырыс", o_listh: "Жеткізуші тобына осылай барады.", o_send: "Топқа жіберу", o_sendq: "Тапсырысты «{n}» тобына қазір жіберу керек пе?", o_again: "Бүгін «{n}» тапсырысы жіберілді деп белгіленген. Тағы жіберу керек пе?", o_copy: "Көшіру", o_copied: "Көшірілді", o_empty: "Бәрі қалыпты, тапсырыс керек емес.", o_rest: "Жеткізушісіз", o_resth: "«Ингредиенттерде» жеткізушіні таңдаңыз, бұл позициялар соның тапсырысына түседі.", o_sent: "Жіберілді",
   s_silent: "Касса жауап бермеді ({p}): бүгінгі сатылым онда әлі шегерілмеген.", s_err: "Касса қатемен жауап берді, сатылым толық болмауы мүмкін: ",
 });
 
@@ -228,7 +238,7 @@ Object.assign(I18N.kk, {
 
   // ---------- ИНГРЕДИЕНТЫ ----------
   async function ingr(o = {}){
-    const root = box("ingr"); S.dirty = false;
+    const root = box("ingr"); S.dirty = false; if (G.view === "sup") return supPage();
     if (!S.data) root.innerHTML = `<div class="fhead"><h1>${t("tab_ingr")}</h1></div>` + sk(8);
     if (o.load !== false || !S.data) { try { if (!await fetchStock()) return; } catch (e) { root.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; return; } }
     const d = S.data; if (!d.places.includes(G.place)) G.place = d.warehouse;
@@ -259,7 +269,33 @@ Object.assign(I18N.kk, {
     on(root, "[data-rm]", "click", e => { const i = d.items.find(x => x.id == e.dataset.rm); if (free() && confirm(T("i_del_q", {n: i.name}))) act(e, async () => { await bApi("/api/wh/items/" + i.id, "DELETE"); C.data = null; const y = scrollY; await ingr(); scrollTo(0, y); }); });
     $("#iClear").onclick = e => { if (free() && confirm(T("i_clear_q", {p}))) act(e.target, async () => { const r = await bApi("/api/wh/clear", "POST", {place: p}); await ingr(); toast(T("s_done", {n: r.n})); }); };
     $("#iAll").onclick = () => { if (!free()) return; S.dirty = false; Object.assign(S, {view: "entry", kind: "count", place: p, jump: true}); document.querySelector('nav [data-tab="stock"]').click(); };
-    $("#iSup").onclick = () => { if (!free()) return; S.dirty = false; document.querySelector('nav [data-tab="buy"]').click(); let n = 0; const w = setInterval(() => { const b = $("#supBox"); if (b || ++n > 40) clearInterval(w); if (b) { b.open = true; b.scrollIntoView({behavior: "smooth"}); } }, 250); };
+    $("#iSup").onclick = () => { if (!free()) return; S.dirty = false; G.view = "sup"; ingr(); scrollTo(0, 0); };
+  }
+
+  // поставщики: группы WhatsApp, время и заказ «до нормы склада»
+  async function supPage(){
+    const root = box("ingr"), top = `<div class="fhead"><div><h1>${t("i_sup")}</h1><p class="sub">${t("o_sub")}</p></div><button class="pill" id="oBack">← ${t("tab_ingr")}</button></div>`;
+    const back = () => { $("#oBack").onclick = () => { if (free()) { G.view = ""; ingr(); } }; };
+    if (!root.querySelector("#oAdd")) { root.innerHTML = top + sk(6); back(); }
+    let d; root.inert = true; try { d = await bApi("/api/supply"); } catch (e) { root.innerHTML = top + `<div class="note bad">${esc(e.message)}</div>`; back(); return; } finally { root.inert = false; }
+    if (G.view !== "sup") return;
+    const hrs = h => Array.from({length: 24}, (_, i) => opt(i, String(i).padStart(2, "0") + ":00", i === h)).join("");
+    root.innerHTML = top + (d.connected ? "" : `<div class="note">${t("o_nokey")}</div>`) + (d.error ? `<div class="note bad">${esc(d.error)}</div>` : "") + `
+      <div class="fbox"><div class="fhead" style="margin:0"><div><h2>${t("o_auto")}: <span class="st ${d.auto ? "ok" : "none"}">${t(d.auto ? "o_on" : "o_off")}</span></h2><p class="sub">${t(d.auto ? "o_onh" : "o_offh")}</p></div><button class="pill ${d.auto ? "" : "dark"}" id="oAuto" ${d.connected || d.auto ? "" : "disabled"}>${t(d.auto ? "o_toff" : "o_ton")}</button></div></div>
+      <div class="fbox"><h2>${t("i_sup")}: ${d.suppliers.length}</h2><div class="tw"><table class="stack"><thead><tr><th>${t("i_name")}</th><th>${t("o_chat")}</th><th>${t("o_time")}</th><th class="r">${t("o_items")}</th><th></th></tr></thead>
+        <tbody>${d.suppliers.map((s, n) => `<tr data-n="${n}"><td class="nm"><input class="in" data-k="name" value="${esc(s.name)}" aria-label="${t("i_name")}"></td><td data-l="WhatsApp"><input class="in" data-k="chat" style="width:250px;max-width:100%" value="${esc(s.chat)}" placeholder="120363…@g.us" aria-label="${t("o_chat")}"></td><td data-l="${t("o_time")}"><span><select class="in" data-k="hour" aria-label="${t("o_time")}">${hrs(s.hour)}</select>${s.sent_at ? `<small>${t("o_last")} ${dt(s.sent_at)}</small>` : ""}${s.error ? `<small class="neg0" style="white-space:normal">${esc(s.error)}</small>` : ""}</span></td><td class="r" data-l="${t("o_items")}">${s.items}</td><td class="r" data-l=""><button class="pill" data-save>${t("o_save")}</button> <button class="lnk dim" data-del>${t("o_del")}</button></td></tr>`).join("")}</tbody></table></div>
+        <h2 style="margin:18px 0 0">${t("o_add")}</h2><div class="pills" id="oAdd" style="margin:10px 0 0"><input class="in" id="nName" style="flex:1 1 160px" placeholder="${t("i_name")}" aria-label="${t("i_name")}"><input class="in" id="nChat" style="flex:1 1 220px" placeholder="120363…@g.us" aria-label="${t("o_chat")}"><select class="in" id="nHour" aria-label="${t("o_time")}">${hrs(8)}</select><button class="pill dark" id="nAdd">${t("i_addb")}</button></div></div>
+      <div class="fhead"><div><h2>${t("o_list")}</h2><p class="sub">${t("o_listh")}</p></div></div><div class="two">${d.suppliers.map((s, n) => `<div class="fbox" style="margin:0"><h2>${esc(s.name)}</h2>${s.text ? `<p style="white-space:pre-line;margin:10px 0">${esc(s.text).replace(/\*([^*\n]+)\*/g, "<b>$1</b>")}</p><div class="pills" style="margin:0"><button class="pill dark" data-send="${n}" ${d.connected && s.chat ? "" : "disabled"}>${t("o_send")}</button><button class="pill" data-copy="${n}">${t("o_copy")}</button><button class="pill" data-own="${n}">WhatsApp</button></div>` : `<p class="sub" style="margin-top:8px">${t("o_empty")}</p>`}</div>`).join("")}
+        ${d.rest ? `<div class="fbox" style="margin:0"><h2>${t("o_rest")}</h2><p class="sub">${t("o_resth")}</p><p style="white-space:pre-line;margin:10px 0">${esc(d.rest).replace(/\*([^*\n]+)\*/g, "<b>$1</b>")}</p></div>` : ""}</div>`;
+    back(); const again = msg => supPage().then(() => msg && toast(msg));
+    on(root, "tr [data-k]", "input", () => { S.dirty = true; });
+    on(root, "[data-save]", "click", e => act(e, async () => { const r = e.closest("tr"), g = k => r.querySelector(`[data-k="${k}"]`).value; await bApi("/api/supply/supplier", "PUT", {old: d.suppliers[r.dataset.n].name, name: g("name"), chat: g("chat"), hour: +g("hour")}); S.dirty = false; S.data = null; await again(t("b_saved")); }));
+    on(root, "[data-del]", "click", e => { const n = d.suppliers[e.closest("tr").dataset.n].name; if (confirm(T("o_delq", {n}))) act(e, async () => { await bApi("/api/supply/remove", "POST", {name: n}); S.data = null; await again(); }); });
+    $("#nAdd").onclick = e => act(e.target, async () => { await bApi("/api/supply/supplier", "PUT", {name: $("#nName").value, chat: $("#nChat").value, hour: +$("#nHour").value}); S.data = null; await again(t("b_saved")); });
+    $("#oAuto").onclick = e => { if (d.auto || confirm(t("o_onq"))) act(e.target, async () => { await bApi("/api/supply/auto", "POST", {on: !d.auto}); await again(); }); };
+    on(root, "[data-send]", "click", e => { const s = d.suppliers[e.dataset.send]; if (confirm(T(s.sent_day === d.today ? "o_again" : "o_sendq", {n: s.name}))) act(e, async () => { await bApi("/api/supply/send", "POST", {name: s.name}); await again(t("o_sent")); }); });
+    on(root, "[data-copy]", "click", async e => { if (await copyText(d.suppliers[e.dataset.copy].text)) toast(t("o_copied")); });
+    on(root, "[data-own]", "click", e => sendWA(d.suppliers[e.dataset.own].text));
   }
 
   // ---------- ТЕХКАРТЫ ----------
@@ -320,7 +356,7 @@ Object.assign(I18N.kk, {
   // ---------- переключение вкладок ----------
   const TABS = {stock, cards, ingr}, run = id => TABS[id]();
   window.lightTab = id => { if (!(id in TABS)) return;
-    if (id === "stock" && !S.jump) S.view = "all"; if (id === "cards" && !C.jump) { C.view = "list"; C.from = ""; } S.jump = C.jump = false; run(id); };
+    if (id === "stock" && !S.jump) S.view = "all"; if (id === "cards" && !C.jump) { C.view = "list"; C.from = ""; } if (id === "ingr") G.view = ""; S.jump = C.jump = false; run(id); };
   // уход с несохранёнными числами
   document.querySelector("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b && S.dirty) { if (!confirm(t("s_leave"))) { e.stopPropagation(); e.preventDefault(); } else S.dirty = false; } }, true);
   window.addEventListener("beforeunload", e => { if (S.dirty) e.preventDefault(); });
