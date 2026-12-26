@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-26.3"
+APP_VERSION = "2026-12-26.2"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -64,27 +64,6 @@ try:
     memory.seed_fixed_once()
 except Exception as _e:
     print('seed_fixed_once:', _e)
-
-
-def _seed_stock():
-    """Одноразово: остатки и техкарты из зашифрованного файла. Непустой склад не трогаем."""
-    key, f = os.getenv("STOCK_SEED_KEY", "").strip(), BASE / "seed.enc"
-    if not key or not f.exists() or memory.get_setting("inv_import_day", ""):
-        return
-    import stock_import
-    from cryptography.fernet import Fernet
-    p = stock_import.parse(Fernet(key.encode()).decrypt(f.read_bytes()))
-    n = {t: memory._run(f"SELECT COUNT(*) AS n FROM {t}", fetch="one")["n"] for t in ("inv_items", "inv_moves", "dish_cards")}
-    if any(n.values()):
-        print("SEED skipped, not empty:", n, stock_import.plan(p), flush=True)
-        return
-    print("SEED done:", stock_import.apply(p), "stock rows:", sum(len(v) for v in inventory.stock().values()), "cards:", len(inventory.dishes()), flush=True)
-
-
-try:
-    _seed_stock()
-except Exception as _e:
-    print("SEED error:", type(_e).__name__, _e, flush=True)
 _mc = memory.memory_context
 memory.memory_context = lambda: _mc() + customers.crm_context()   # агенты видят и клиентов
 
