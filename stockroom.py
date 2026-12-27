@@ -434,7 +434,12 @@ def move_delete(mid: int):
 def undo(refs: list) -> int:
     """Отменить записи целиком по их ref."""
     rows = [r for ref in refs for r in _run("SELECT * FROM inv_moves WHERE ref = ?", (ref,), fetch="all")]
-    _tx(lambda q: drop(q, rows))
+
+    def work(q):
+        drop(q, rows)
+        for ref in refs:
+            q("DELETE FROM ship_ok WHERE acc = ?", (ref,))       # отменённая приёмка снова ждёт подтверждения
+    _tx(work)
     return len(rows)
 
 

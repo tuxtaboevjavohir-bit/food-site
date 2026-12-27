@@ -22,7 +22,7 @@ import whatsapp  # noqa: E402
 from fastapi import BackgroundTasks  # noqa: E402
 
 BASE = Path(__file__).parent
-APP_VERSION = "2026-12-26.12"
+APP_VERSION = "2026-12-27.1"
 app = FastAPI(title="Food house — штаб агентов")
 
 # ---------- скорость: сжатие ответов и прогрев данных Paloma ----------
@@ -64,6 +64,8 @@ import supply  # noqa: E402
 supply.init()
 supply.start()
 import talk  # noqa: E402
+import watch  # noqa: E402
+watch.init()
 talk.init()
 talk.start()
 import customers  # noqa: E402
@@ -922,12 +924,14 @@ def invoices_get():
 @app.post("/api/invoices")
 def invoices_post(body: InvoiceIn):
     try:
+        before = {i["id"]: i["price"] for i in inventory.items()}
         iid = invoices.save(body.model_dump())
     except invoices.Duplicate as e:
         raise HTTPException(409, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return {"ok": True, "id": iid}
+    up = watch.invoice_prices(before, body.model_dump()["lines"] or [])
+    return {"ok": True, "id": iid, "prices": up}
 
 
 @app.delete("/api/invoices/{iid}")
@@ -1107,6 +1111,12 @@ def talk_post(text: str = Form(""), files: list[UploadFile] = File([])):
 @app.post("/api/talk/undo")
 def talk_undo(body: dict = Body(...)):
     return {"reply": _ve(talk.undo, str(body.get("id") or "-"))}
+
+
+@app.post("/api/talk/watch")
+def talk_watch(body: dict = Body(...)):
+    _ve(watch.set_conf, body)
+    return {"ok": True}
 
 
 @app.get("/api/talk/groups")

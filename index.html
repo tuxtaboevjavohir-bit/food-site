@@ -355,7 +355,7 @@
         <button class="main" id="nkPick" style="padding:12px 18px" data-i18n="nk_pick">📷 Фото накладной</button>
         <input type="file" id="nkFile" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden>
       </div>
-      <div id="nkMsg" role="status"></div>
+      <div id="nkMsg" role="status" style="white-space:pre-line"></div>
       <div id="nkForm"></div>
       <details id="nkOld" style="margin-top:10px"><summary><b data-i18n="nk_saved">Сохранённые накладные</b></summary><div id="nkList" style="margin-top:8px"></div></details>
     </div>
@@ -1632,7 +1632,7 @@ async function nkSave(force){
     const d = await r.json().catch(() => ({}));
     if (r.status === 409) { $("#nkSave").disabled = false; if (confirm(t("nk_dupq"))) return nkSave(true); return; }
     if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : `${t("err_server")} (${r.status})`);
-    NK = null; $("#nkForm").innerHTML = ""; nkMsg(nkT("nk_done", {s: fmt(total)}));
+    NK = null; $("#nkForm").innerHTML = ""; nkMsg(nkT("nk_done", {s: fmt(total)}) + (d.prices ? "\n" + d.prices : ""));
     $("#dDay").value = day; await loadDay(); loadBuyDays(); if ($("#nkOld").open) nkList();
   } catch (e) { nkMsg(e.message, true); if ($("#nkSave")) $("#nkSave").disabled = false; }
 }
