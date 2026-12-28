@@ -69,7 +69,7 @@ def plan() -> tuple:
             late.append(short(p))
         t = f"🚚 *{short(p)}*\n" + ("\n".join(rows) if rows else "Всего хватает.")
         if none:
-            t += "\nНет на складе: " + ", ".join(none[:15]) + (f" и ещё {len(none) - 15}" if len(none) > 15 else "")
+            t += "\nНет на складе:\n" + "\n".join(f"🔴 {n}" for n in none)
         txt.append(t)
         if lines:
             ops.append({"type": "ship", "place": p, "lines": lines, "unclear": []})
@@ -90,25 +90,55 @@ def answer(ids: list, place) -> str:
         for p in places:
             c = o["cells"][p][iid]
             if c["qty"] is None:
-                r.append(f"• {short(p)}: учёта ещё не было")
+                r.append(f"⚪ {short(p)}: учёта ещё не было")
             else:
                 d = "" if c["days"] is None or c["qty"] <= 0 else f", хватит на {'60+' if c['days'] >= 60 else c['days']} дн"
-                r.append(f"• {short(p)}: {sg(c['qty'], i['unit'])}{d}" + (f", сегодня ушло {_f(c['used'], i['unit'])}" if c["used"] else "") + (" ⚠️" if c["qty"] < 0 else ""))
+                r.append(f"{mark(c['qty'], c['min'], c['norm'], c['days'])} {short(p)}: {sg(c['qty'], i['unit'])}{d}" + (f", сегодня ушло {_f(c['used'], i['unit'])}" if c["used"] else ""))
         out.append(f"*{i['name']}*\n" + "\n".join(r))
     return "\n\n".join(out)
 
 
-def low() -> str:
+def mark(q, mn, norm=None, days=None) -> str:
+    """🔴 нет, 🟡 мало, 🟢 в норме. Норма не задана — смотрим, хватит ли на два дня продаж; нет и продаж — ⚪."""
+    if q <= 1e-6:
+        return "🔴"
+    if mn or norm:
+        return "🟡" if q < (mn or norm / 3) else "🟢"
+    return "⚪" if days is None else "🟡" if days < 2 else "🟢"
+
+
+def low(place=None, full: bool = False, top: int = 0) -> str:
+    """Товары по местам, каждый с новой строки: сначала красные, потом жёлтые; зелёные — списком (full) или числом."""
     t = _today()
     o = stockroom.overview(t, t)
-    its, out = {i["id"]: i for i in o["items"]}, []
-    for p in o["places"]:
-        c = o["cells"][p]
-        few = [f"{its[k]['name']} {sg(x['qty'], its[k]['unit'])}" for k, x in c.items() if k in its and x["status"] == "low"]
-        neg = [f"{its[k]['name']} {sg(x['qty'], its[k]['unit'])}" for k, x in c.items() if k in its and x["status"] == "minus"]
-        rows = [f"{h}: " + ", ".join(v[:8]) + (f" и ещё {len(v) - 8}" if len(v) > 8 else "") for h, v in (("заканчивается", few), ("минус", neg)) if v]
-        out.append(f"*{short(p)}*\n" + ("\n".join(rows) if rows else "всё в норме"))
+    out = []
+    for p in [place] if place in o["places"] else o["places"]:
+        g = {"🔴": [], "🟡": [], "🟢": [], "⚪": []}
+        for i in o["items"]:
+            x = o["cells"][p][i["id"]]
+            if x["qty"] is None or (x["qty"] == 0 and not (x["min"] or x["norm"] or x["days"] is not None)):
+                continue                              # этого товара здесь и не держат
+            m = mark(x["qty"], x["min"], x["norm"], x["days"])
+            g[m].append(f"{m} {i['name']}: " + ("нет" if x["qty"] == 0 else sg(x["qty"], i["unit"])))
+        rows = g["🔴"] + g["🟡"]
+        rest = len(rows) - top if top and len(rows) > top else 0
+        rows = (rows[:top] if rest else rows) + ([f"…и ещё {rest}"] if rest else [])
+        if g["🟢"]:
+            rows += g["🟢"] if full else [f"🟢 В норме: {len(g['🟢'])}"]
+        if g["⚪"]:
+            rows += g["⚪"] if full else [f"⚪ Норма не задана: {len(g['⚪'])}"]
+        out.append(f"*{short(p)}*\n" + ("\n".join(rows) if rows else "учёта ещё не было"))
     return "\n\n".join(out)
+
+
+def stock(place=None) -> str:
+    return "*Остатки сейчас*\n🔴 нет  🟡 мало  🟢 норма  ⚪ норма не задана\n\n" + low(place, True)
+
+
+def place_of(word: str):
+    """«28а», «13», «озен», «склад» → точное место."""
+    w = word.strip().lower()
+    return next((p for p in inv.locations() if w and (short(p).lower().startswith(w))), None)
 
 
 # ---------- недостача ----------
@@ -167,11 +197,11 @@ def summary() -> str:
     ls = losses(d.isoformat(), d.isoformat())
     if ls:
         t += "\n\n*Не хватает по сегодняшнему пересчёту*\n" + _loss_text(ls, 5)
-    t += "\n\n*Заканчивается и минусы*\n" + low()
+    t += "\n\n*Чего нет и чего мало*\n\n" + low(top=15)
     late = not_accepted()
     if late:
         t += "\n\nНе подтвердили приёмку: " + ", ".join(late)
-    return t + "\n\nСписок для отгрузки: напишите «что везти»."
+    return t + "\n\nВсе товары: «остатки 28а». Список для отгрузки: «что везти»."
 
 
 # ---------- приёмка ----------

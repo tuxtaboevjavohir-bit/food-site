@@ -32,7 +32,7 @@ PROMPT = """Ты записываешь движения продуктов ка
   "unclear": [{"raw": "строка как написана", "why": "коротко, что непонятно"}]}],
  "answers": [номера незаконченных сообщений, на которые это сообщение отвечает], "plan": true если ops взяты из плана отгрузки,
  "question": {"ids": [id продуктов], "place": "место или null"} если спрашивают, сколько чего есть или на сколько хватит (тогда ops пустой), иначе null,
- "report": "plan|low|summary|losses|null" — просят: plan — что везти; low — что заканчивается, где минус; summary — сводку; losses — недостачу,
+ "report": "plan|low|stock|summary|losses|null", "report_place": "место или null" — просят: plan — что везти; stock — показать все остатки; low — что заканчивается, где минус; summary — сводку; losses — недостачу,
  "chat": true если это просто разговор без товаров}
 
 Типы:
@@ -231,12 +231,14 @@ def _apply(ops: list, bought: bool = False) -> tuple:
             txt.append(f"⚠️ *{KINDS[op['type']]} · {op['place']}*: не записано. {e}")
             continue
         refs += d["refs"]
-        rows = []
+        rows, lim = [], stockroom.limits() if op["type"] == "count" else {}
         for x in op["lines"]:
             it, q = its[x["id"]], x["qty"]
             row, u = f"• {it['name']}: {_pk(x, it)}{_f(q, it['unit'])}", it["unit"]
             here = was.get(it["id"], {}).get(op["place"], 0)
             if op["type"] == "count":
+                l = lim.get((it["id"], op["place"])) or {}
+                row = watch.mark(q, l.get("min_qty"), l.get("norm")) + row[1:]
                 dlt = q - here
                 row += "" if abs(dlt) < (1 if u == "pcs" else 50) else f" (по расчёту {_signed(here, u)}, {'не хватает' if dlt < 0 else 'лишние'} {_f(abs(dlt), u)})"
             elif op["type"] == "ship":
@@ -311,6 +313,9 @@ def _work(mid, text, images, h):
             return _make_plan()
         if word in ("сводка", "отчет", "отчёт"):
             return "info", watch.summary(), [], []
+        m = re.fullmatch(r"(?:покажи )?(?:все )?(?:остатки|қалдықтар)(?: (?:на |по )?(\w+))?", word)
+        if m and (not m[1] or watch.place_of(m[1])):
+            return "info", watch.stock(watch.place_of(m[1] or "")), [], []
         if word == "недостача":
             return "info", watch.week(), [], []
         if re.fullmatch(r"(отгрузил|отправил|отвез|отвёз)\w* (все|всё)( по плану)?", word):
@@ -327,8 +332,10 @@ def _work(mid, text, images, h):
                 return "info", t, [], []
         if rep == "plan":
             return _make_plan()
-        if rep in ("low", "summary", "losses"):
-            return "info", {"low": watch.low, "summary": watch.summary, "losses": watch.week}[rep](), [], []
+        if rep in ("stock", "low"):
+            return "info", (watch.stock if rep == "stock" else watch.low)(r.get("report_place")), [], []
+        if rep in ("summary", "losses"):
+            return "info", {"summary": watch.summary, "losses": watch.week}[rep](), [], []
         return ("info", "", [], []) if r.get("chat") and not images else ("info", "❓ Не нашёл здесь товаров с количеством.", [], [])
     if pl and r.get("plan") and all(o["type"] == "ship" and o["place"] for o in ops):
         return _ship_plan(pl, ops)
